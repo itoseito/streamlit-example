@@ -134,7 +134,7 @@ td.cnt .short{background:var(--sun);color:#fff}
   </div>
   <div class="ctl">
     <label class="f">目標実働 <input id="tgt" type="number" min="0" step="0.5"> h</label>
-    <label class="f">日曜以外の休み <input id="offd" type="number" min="0" max="20"> 日</label>
+    <label class="f">休日数（日曜含む） <input id="offd" type="number" min="0" max="31"> 日</label><span class="note" id="offInfo" style="margin:0"></span>
     <span class="sp"></span>
     <button data-act="undo" id="undoBtn">元に戻す</button>
     <button class="go" data-act="gen">自動作成</button>
@@ -204,8 +204,10 @@ function holidays(y){
 const ymParts=v=>v.split('-').map(Number);
 function sundays(v){const [y,m]=ymParts(v);let c=0;for(let d=1;d<=new Date(y,m,0).getDate();d++)if(new Date(y,m-1,d).getDay()===0)c++;return c;}
 function mon(v){
-  if(!S.months[v])S.months[v]={target:S.lastTarget||174,offDays:sundays(v),over:{},wishes:{},sched:null,undo:null};
-  return S.months[v];
+  if(!S.months[v])S.months[v]={target:S.lastTarget||174,offTotal:sundays(v)*2,over:{},wishes:{},sched:null,undo:null};
+  const M=S.months[v];
+  if(M.offTotal==null){M.offTotal=(M.offDays??sundays(v))+sundays(v);delete M.offDays;}
+  return M;
 }
 function days(v){
   const [y,m]=ymParts(v);const n=new Date(y,m,0).getDate();const H=holidays(y);const M=mon(v);
@@ -215,6 +217,9 @@ function days(v){
     return {i,iso,d:i+1,wd,hol,kind,ov:!!ov};
   });
 }
+const closedN=v=>days(v).filter(d=>d.kind==='closed').length;
+const extraOff=v=>Math.max(0,mon(v).offTotal-closedN(v));
+function offInfo(){const c=closedN(ym),t=mon(ym).offTotal;$('offInfo').textContent=`＝ 定休${c}日 ＋ その他${Math.max(0,t-c)}日${t<c?'（定休日より少ないです）':''}`;}
 const act=(m,iso)=>(!m.start||iso>=m.start)&&(!m.end||iso<=m.end);
 
 /* ---------- 特徴テキストの解釈 ---------- */
@@ -343,7 +348,7 @@ function memberInfo(v,D){
     const ratio=openAll?openAct.length/openAll:0;
     const pl=openAct.filter(d=>w[d.iso]==='PL').length,wOff=openAct.filter(d=>w[d.iso]==='OFF').length;
     const tgt=(+m.target||M.target)*ratio;
-    return {m,w,pref:m.pref||parseNote(m.note),pl,needOff:Math.max(0,Math.round(M.offDays*ratio)-wOff),tgtAll:tgt,tgtWork:tgt-pl*st.plHours};
+    return {m,w,pref:m.pref||parseNote(m.note),pl,needOff:Math.max(0,Math.round(extraOff(v)*ratio)-wOff),tgtAll:tgt,tgtWork:tgt-pl*st.plHours};
   });
 }
 function generate(){
@@ -375,7 +380,7 @@ function sample(){
   const ms=[mk('佐藤','日曜の固定休に続けて、土曜か月曜も休んで2連休にしたい'),mk('鈴木','水曜休みが好き'),mk('高橋','月火休みが理想。連休が欲しい'),mk('田中','木金土のどこかで休みたい。早番が好き'),mk('渡辺','遅番が好き。早番は苦手'),mk('山本','特になし')];
   const s={v:1,sample:true,members:ms,settings:JSON.parse(JSON.stringify(DEF)),months:{},lastTarget:174};
   const w=(m,obj)=>s.months['2027-01'].wishes[m.id]=obj;
-  s.months['2027-01']={target:174,offDays:5,over:{},wishes:{},sched:null,undo:null};
+  s.months['2027-01']={target:174,offTotal:10,over:{},wishes:{},sched:null,undo:null};
   w(ms[0],{'2027-01-16':'OFF','2027-01-25':'OFF','2027-01-08':'E'});
   w(ms[1],{'2027-01-13':'OFF','2027-01-20':'OFF','2027-01-22':'PL'});
   w(ms[3],{'2027-01-29':'OFF','2027-01-05':'E','2027-01-06':'E'});
@@ -390,7 +395,7 @@ function toast(t){const el=document.getElementById('toast');el.textContent=t;el.
 const $=id=>document.getElementById(id);
 function render(){
   const M=mon(ym);const [y,m]=ymParts(ym);
-  $('monLbl').textContent=`${y}年${m}月`;$('tgt').value=M.target;$('offd').value=M.offDays;
+  $('monLbl').textContent=`${y}年${m}月`;$('tgt').value=M.target;$('offd').value=M.offTotal;offInfo();
   $('undoBtn').disabled=!M.undo;
   renderLegend();
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
@@ -419,7 +424,7 @@ function viewSched(){
         if(w==='OFF'&&c!=='WOFF')warn.push(`${esc(x.m.name)}さん ${d.d}日の休み希望が入っていません`);});});
   }
   const cards=ss.map(x=>{const dv=x.total-x.tgtAll;const cls=Math.abs(dv)<1?'good':Math.abs(dv)>=2?'bad':'';const pct=x.tgtAll?Math.min(100,x.total/x.tgtAll*100):0;
-    return `<div class="sc"><b title="${esc(x.m.name)}">${esc(x.m.name)}</b><div class="big">${fmtH(x.total)}<small> / ${fmtH(x.tgtAll)}h</small></div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt"><span class="dv ${cls}">${Math.abs(dv)<0.05?'±0':(dv>0?'+':'')+fmtH(dv)}h</span><span>休み${x.off}日</span>${x.plN?`<span>有給${x.plN}</span>`:''}</div></div>`;}).join('');
+    return `<div class="sc"><b title="${esc(x.m.name)}">${esc(x.m.name)}</b><div class="big">${fmtH(x.total)}<small> / ${fmtH(x.tgtAll)}h</small></div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt"><span class="dv ${cls}">${Math.abs(dv)<0.05?'±0':(dv>0?'+':'')+fmtH(dv)}h</span><span>休み${x.off+closedN(ym)}日</span>${x.plN?`<span>有給${x.plN}</span>`:''}</div></div>`;}).join('');
   const many=ss.length>8;
   const head=`<tr><th class="dcol">日付</th>${ss.map(x=>`<th title="${esc(x.m.name)}">${esc(short3(x.m.name))}</th>`).join('')}<th class="ccol">人数</th></tr>`;
   const body=D.map(d=>{
@@ -435,7 +440,7 @@ function viewSched(){
   const open=D.filter(d=>d.kind!=='closed').length,hol=D.filter(d=>d.hol&&d.kind!=='closed').map(d=>`${d.d}日 ${d.hol}`);
   return `${sample}<div class="sum">${cards}</div>
   ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">まだ作成していません。希望・有給を入れてから「自動作成」を押してください。</p>'}
-  <div class="row"><span class="note" style="margin:0">営業日${open}日・日曜${sundays(ym)}日＋休み${M.offDays}日${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span><button data-act="copy">表をコピー</button></div>
+  <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span><button data-act="copy">表をコピー</button></div>
   <div class="planner${many?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
   <p class="note" style="margin-top:10px">ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日です。日付を押すと平日／土祝／定休日を切り替えられます。</p>`;
 }
@@ -575,7 +580,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('input',e=>{
   const el=e.target;
   if(el.id==='tgt'){const v=parseFloat(el.value);if(v>=0){mon(ym).target=v;S.lastTarget=v;save();if(tab==='sched')rerenderKeep();}return;}
-  if(el.id==='offd'){const v=parseInt(el.value);if(v>=0){mon(ym).offDays=v;save();}return;}
+  if(el.id==='offd'){const v=parseInt(el.value);if(v>=0){mon(ym).offTotal=v;save();offInfo();}return;}
   const k=el.dataset.in;if(!k)return;
   if(k==='sh'){const x=S.settings.shifts[el.dataset.k][el.dataset.c];x[el.dataset.f]=el.dataset.f==='b'?(+el.value||0):el.value;$(`h-${el.dataset.k}-${el.dataset.c}`).textContent=fmtH(shH(x))+'h';save();renderLegend();return;}
   if(k==='req'){S.settings.req[el.dataset.k][el.dataset.c]=Math.max(0,+el.value||0);save();return;}

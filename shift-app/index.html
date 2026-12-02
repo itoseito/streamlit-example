@@ -172,7 +172,7 @@ const DEF={
   shifts:{wd:{E:{s:'09:00',e:'18:00',b:60},M:{s:'09:30',e:'20:30',b:90},LA:{s:'13:00',e:'22:00',b:60},LB:{s:'14:00',e:'22:00',b:60},E3:{s:'09:00',e:'19:00',b:60},M3:{s:'09:30',e:'21:30',b:90}},
           we:{E:{s:'09:00',e:'18:00',b:60},M:{s:'09:30',e:'18:30',b:60},L:{s:'11:00',e:'20:00',b:60},LB:{s:'12:00',e:'20:00',b:60},E3:{s:'09:30',e:'18:30',b:60},M3:{s:'09:30',e:'19:30',b:60}}},
   req:{wd:{E:1,M:1,L:2},we:{E:1,M:1,L:2}},ver:2,
-  plHours:8,maxStreak:6,offWish:3,shiftWish:2,trials:150
+  plHours:8,maxStreak:6,offWish:3,shiftWish:2,trials:150,auto3:false
 };
 const CODES={wd:['E','M','LA','LB'],we:['E','M','L','LB']};
 const NAME={E3:'早番(3人回し)',M3:'中番(3人回し)',E:'早番',M:'中番',LA:'遅番(13時)',LB:'遅番(14時)',L:'遅番'};
@@ -277,7 +277,7 @@ function trial(D,info,st,help,three){
   const n=D.length,K=info.length;
   const hrs=(kind,c)=>shH(st.shifts[kind]?.[c]);
   const codesI=D.map(d=>three[d.iso]?['E3','M3',...CODES[d.kind].filter(c=>CAT(c)==='L')]:CODES[d.kind]);
-  const reqA=D.map(d=>{if(d.kind==='closed')return {E:0,M:0,L:0};const r=three[d.iso]?{E:1,M:1,L:1}:{...st.req[d.kind]};const c=CAT(help[d.iso]);if(c)r[c]=Math.max(0,r[c]-1);return r;});
+  const reqA=D.map(d=>{if(d.kind==='closed')return {E:0,M:0,L:0};const r=three[d.iso]?{E:1,M:1,L:1}:{...st.req[d.kind]};const c=CAT(help[d.iso]);if(c==='L')r.L=Math.max(1,r.L-1);return r;});
   const reqOf=d=>reqA[d.i];
   const reqT=d=>{const r=reqOf(d);return r.E+r.M+r.L;};
   const g=info.map(x=>D.map(d=>{if(d.kind==='closed')return 'C';if(inRet(x.m,d.iso))return 'PL';if(!inWork(x.m,d.iso))return 'X';const w=x.w[d.iso];return w==='PL'?'PL':w==='OFF'?'WOFF':'';}));
@@ -293,7 +293,7 @@ function trial(D,info,st,help,three){
     if(rest(k,i-1)||rest(k,i+1))s+=p.streak?4:(p.spread?-2:0.5);
     let c=0;for(let j=0;j<n;j++)if(weekOf(j)===weekOf(i)&&(g[k][j]==='OFF'||g[k][j]==='WOFF'))c++;
     s-=c*(p.streak?1.5:5);
-    const sur=avail[i]-1-reqT(d);s+=sur<0?-100:Math.min(sur,3)*1.2;
+    const sur=avail[i]-1-reqT(d);s+=avail[i]-1<3?-1000:sur<0?-100:Math.min(sur,3)*1.2;
     s-=offCnt[i]*0.6;
     let L=0;for(let j=i-1;j>=0&&!rest(k,j);j--)L++;let R=0;for(let j=i+1;j<n&&!rest(k,j);j++)R++;
     if(L+R+1>st.maxStreak)s+=3;
@@ -373,7 +373,7 @@ function trial(D,info,st,help,three){
       g[a]=sa;g[b]=sb;cost[a]=mcost(a);cost[b]=mcost(b);}
   }
   let short=0;
-  D.forEach((d,i)=>{if(d.kind==='closed')return;const req=reqOf(d),cnt={E:0,M:0,L:0};g.forEach(row=>{const c=CAT(row[i]);if(c)cnt[c]++;});for(const c of ['E','M','L'])short+=Math.max(0,req[c]-cnt[c])*(c==='L'?1:10);short+=(Math.max(0,cnt.E-req.E)+Math.max(0,cnt.M-req.M))*10;});
+  D.forEach((d,i)=>{if(d.kind==='closed')return;const req=reqOf(d),cnt={E:0,M:0,L:0};g.forEach(row=>{const c=CAT(row[i]);if(c)cnt[c]++;});for(const c of ['E','M','L'])short+=Math.max(0,req[c]-cnt[c])*(c==='L'?1:10);short+=(Math.max(0,cnt.E-req.E)+Math.max(0,cnt.M-req.M))*10;for(const c of ['E','M','L'])if(cnt[c]<1)short+=50;});
   return {g,cost:short*1000+cost.reduce((a,b)=>a+b,0)};
 }
 function memberInfo(v,D){
@@ -382,7 +382,7 @@ function memberInfo(v,D){
     const w=M.wishes[m.id]||{};const openAct=D.filter(d=>d.kind!=='closed'&&inWork(m,d.iso));const rPL=D.filter(d=>d.kind!=='closed'&&inRet(m,d.iso)).length;
     const ratio=openAll?openAct.length/openAll:0;
     const pl=openAct.filter(d=>w[d.iso]==='PL').length,wOff=openAct.filter(d=>w[d.iso]==='OFF').length;
-    const tgt=ratio<1?Math.round((+m.target||M.target)*ratio*2)/2:(+m.target||M.target);
+    const tgt=ratio<1?Math.round((+m.target||M.target)*ratio):(+m.target||M.target);
     return {m,w,rPL,pref:m.pref||parseNote(m.note),pl,openN:openAct.length,needOffTotal:Math.round(extraOff(v)*ratio)+pl,needOff:Math.max(0,Math.round(extraOff(v)*ratio)-wOff),tgtAll:tgt+rPL*st.plHours,tgtWork:tgt-pl*st.plHours};
   });
 }
@@ -392,7 +392,7 @@ function generate(){
   M.three=M.three||{};for(const k in M.three)if(M.three[k]==='auto')delete M.three[k];
   const run=()=>{const th={};D.forEach(d=>{if(isThree(M,d.iso))th[d.iso]=1;});let best=null;for(let t=0;t<S.settings.trials;t++){const r=trial(D,info,S.settings,M.help||{},th);if(!best||r.cost<best.cost)best=r;}return best;};
   let best=run();
-  if(S.settings.auto3!==false){let added=0;D.forEach(d=>{if(d.kind==='closed'||M.three[d.iso]||helpOf(M,d.iso))return;const r=S.settings.req[d.kind];const cnt={E:0,M:0,L:0};best.g.forEach(row=>{const c=CAT(row[d.i]);if(c)cnt[c]++;});
+  if(S.settings.auto3===true){let added=0;D.forEach(d=>{if(d.kind==='closed'||M.three[d.iso]||helpOf(M,d.iso))return;const r=S.settings.req[d.kind];const cnt={E:0,M:0,L:0};best.g.forEach(row=>{const c=CAT(row[d.i]);if(c)cnt[c]++;});
     if(cnt.E+cnt.M+cnt.L===3&&r.L>=2){M.three[d.iso]='auto';added++;}});if(added)best=run();}
   M.undo=M.sched?JSON.stringify(M.sched):null;
   const sched={};
@@ -427,7 +427,7 @@ function sample(){
   w(ms[4],{'2026-12-11':'L','2026-12-23':'OFF'});
   return s;
 }
-function migrate(s){const st=s.settings;['wd','we'].forEach(k=>['E3','M3'].forEach(c=>{if(!st.shifts[k][c])st.shifts[k][c]={...DEF.shifts[k][c]};}));if(!st.shifts.we.LB)st.shifts.we.LB={...DEF.shifts.we.LB};if(!st.ver){st.req.wd.L=Math.max(st.req.wd.L,2);st.req.we.L=Math.max(st.req.we.L,2);st.ver=2;s.months&&Object.values(s.months).forEach(M=>{M.sched=null;M.undo=null;});}return s;}
+function migrate(s){const st=s.settings;if(st.auto3===undefined)st.auto3=false;if(s.months)Object.values(s.months).forEach(M=>{if(M.three)for(const k in M.three)if(M.three[k]==='auto')delete M.three[k];});['wd','we'].forEach(k=>['E3','M3'].forEach(c=>{if(!st.shifts[k][c])st.shifts[k][c]={...DEF.shifts[k][c]};}));if(!st.shifts.we.LB)st.shifts.we.LB={...DEF.shifts.we.LB};if(!st.ver){st.req.wd.L=Math.max(st.req.wd.L,2);st.req.we.L=Math.max(st.req.we.L,2);st.ver=2;s.months&&Object.values(s.months).forEach(M=>{M.sched=null;M.undo=null;});}return s;}
 function load(){try{const t=localStorage.getItem(LS);if(t){const s=JSON.parse(t);if(s&&s.members&&s.settings)return migrate(s);}}catch(e){}return null;}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2600);}
@@ -463,7 +463,8 @@ function viewSched(){
   if(M.sched){
     D.forEach(d=>{if(d.kind==='closed')return;const r=reqDay(M,d),cnt=cntDay(M,ss,d);
       if(d.kind==='we'&&ss.filter(x=>cellCode(M,x.m,d)==='LB').length+(helpOf(M,d.iso)==='LB'?1:0)>1)warn.unshift(`${d.d}日(${WD[d.wd]}) 遅番が2人とも${lateH('we','LB')}時です（1人は${lateH('we','L')}時にしてください）`);
-      const lack=['E','M','L'].filter(c=>cnt[c]<r[c]).map(c=>`${NAME[c]}${r[c]-cnt[c]}人`);if(lack.length)warn.unshift(`${d.d}日(${WD[d.wd]}) ヘルプが必要：${lack.join('・')}`);['E','M'].forEach(c=>{if(cnt[c]>r[c])warn.push(`${d.d}日(${WD[d.wd]}) ${NAME[c]}が${cnt[c]}人います（${r[c]}人だけにしてください）`);});});
+      const own={E:0,M:0,L:0};ss.forEach(x=>{const c=CAT(cellCode(M,x.m,d));if(c)own[c]++;});const ng=['E','M','L'].filter(c=>own[c]<1).map(c=>NAME[c]);if(ng.length)warn.unshift(`${d.d}日(${WD[d.wd]}) 自分の店の${ng.join('・')}がいません（最低1人ずつ必要）`);
+      const lack=['E','M','L'].filter(c=>cnt[c]<r[c]).map(c=>`${NAME[c]}${r[c]-cnt[c]}人`);if(lack.length)warn.unshift(`${d.d}日(${WD[d.wd]}) ヘルプが必要：${lack.join('・')}（ヘルプ列で入れるか、3人回しにしてください）`);['E','M'].forEach(c=>{if(cnt[c]>r[c])warn.push(`${d.d}日(${WD[d.wd]}) ${NAME[c]}が${cnt[c]}人います（${r[c]}人だけにしてください）`);});});
     ss.forEach(x=>{const dv=x.total-x.tgtAll;if(Math.abs(dv)>=0.05)warn.push(`${esc(x.m.name)}さん 目標との差 ${dv>0?'+':''}${fmtH(dv)}h`);
       let run=0;D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c)){run++;if(run===st.maxStreak+1)warn.push(`${esc(x.m.name)}さん ${d.d}日で${run}連勤`);}else run=0;});
       Object.entries(M.wishes[x.m.id]||{}).forEach(([iso,w])=>{const d=D.find(z=>z.iso===iso);if(!d)return;const c=cellCode(M,x.m,d);
@@ -493,7 +494,7 @@ function viewSched(){
   ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">まだ作成していません。希望・有給を入れてから「自動作成」を押してください。</p>'}
   <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span><button data-act="copy">表をコピー</button></div>
   <div class="planner${many?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-  <p class="note" style="margin-top:10px">「ヘルプ」列のマスを押すと、ヘルプの人が入る日と番を入れられます（右上「ヘ」）。ヘルプが入る日はその分だけ他の人が休めるので、入れたら「自動作成」で作り直してください。点線は人が足りない番です。遅番が1人しかいない日は自動で「3人回し」（早番・中番が長め：早長・中長）になります。ヘルプで埋めたいときは、ヘルプ列のマスから「3人回しをやめる」を選んでください。ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと 平日→土祝→定休日（公休に含む）→休業日（公休に含まない）の順に切り替わります。12月29〜31日は最初から休業日です。</p>`;
+  <p class="note" style="margin-top:10px">「ヘルプ」列のマスを押すと、ヘルプの人が入る日と番を入れられます（右上「ヘ」）。ヘルプが入る日はその分だけ他の人が休めるので、入れたら「自動作成」で作り直してください。点線は人が足りない番です。どうしても人が足りない日は、ヘルプ列のマスから「この日を3人回しにする」（早番・中番が長め：早長・中長）も選べます。ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと 平日→土祝→定休日（公休に含む）→休業日（公休に含まない）の順に切り替わります。12月29〜31日は最初から休業日です。</p>`;
 }
 function viewWish(){
   const M=mon(ym),D=days(ym),st=S.settings,ms=S.members.filter(m=>D.some(d=>act(m,d.iso)));
@@ -552,7 +553,7 @@ function viewSet(){
   <section><h3>シフトの時間</h3><div class="scroll" style="border:0"><table><thead><tr><th></th><th>番</th><th>開始</th><th>終了</th><th>休憩</th><th>実働</th></tr></thead><tbody>${[...CODES.wd,'E3','M3'].map(c=>srow('wd',c)).join('')}${[...CODES.we,'E3','M3'].map(c=>srow('we',c)).join('')}</tbody></table></div>
   <p class="note">土祝の中番・遅番の休憩は1時間で仮置きしています。違う場合は直してください。月の時間合わせは遅番の開始時刻（平日13時/14時、土祝11時/12時）で行います。土祝で12時にするのは2人のうち1人までで、もう1人は必ず11時です。早番・中番の時間は変えません。</p></section>
   <section><h3>1日に必要な人数</h3><p class="note">早番・中番は「ちょうどこの人数」、遅番は「最低この人数」を絶対ルールとして守ります。出勤者が多い日は遅番を増やします（3人回し）。人が足りない日はシフト表に「ヘルプ」列が出て、必要な番を表示します。</p><div class="scroll" style="border:0"><table><thead><tr><th></th><th>早番</th><th>中番</th><th>遅番</th></tr></thead><tbody>${rq('wd')}${rq('we')}</tbody></table></div><p class="note">余った人は時間の調整に合わせて自動で振り分けます。</p></section>
-  <section><h3>ルール</h3><div class="row">${num('offWish','休み希望','日まで')}${num('shiftWish','早番・遅番希望 合計','つまで')}${num('plHours','有給1日','時間換算',0.5)}${num('maxStreak','連勤の上限','日')}${num('trials','作成の試行回数','回',10)}</div></section>
+  <section><h3>ルール</h3><div class="row">${num('offWish','休み希望','日まで')}${num('shiftWish','早番・遅番希望 合計','つまで')}${num('plHours','有給1日','時間換算',0.5)}${num('maxStreak','連勤の上限','日')}${num('trials','作成の試行回数','回',10)}<label class="f"><input type="checkbox" data-in="auto3" ${st.auto3?'checked':''} style="width:auto"> 人が足りない日を自動で3人回しにする</label></div><p class="note">ふだんはオフ：人が足りない日は遅番をヘルプで埋める前提で「ヘルプが必要」と出します。早番・中番・遅番は自分の店の人が最低1人ずつ必ず入ります。</p></section>
   <section><h3>バックアップ</h3><p class="note">データはこのブラウザの中だけに保存されます。別の端末に移すときや念のための控えに使ってください。</p>
    <div class="row"><button data-act="export">データを書き出す</button><button data-act="copyJson">書き出した内容をコピー</button><label class="f">ファイルから読み込む <input type="file" accept=".json,application/json" id="impFile"></label></div>
    <textarea id="json" placeholder="書き出した内容がここに出ます。ここに貼り付けて「読み込む」でも復元できます。"></textarea>
@@ -585,7 +586,7 @@ function helpMenu(el,iso){
   const M=mon(ym),d=days(ym).find(z=>z.iso===iso),st=S.settings;
   const set=c=>{M.help=M.help||{};if(c)M.help[iso]=c;else delete M.help[iso];save();render();toast(c?'ヘルプを入れました。「自動作成」で作り直すと他の人の休みに反映されます':'ヘルプを消しました');};
   const col={E:'var(--E)',M:'var(--M)',E3:'var(--E)',M3:'var(--M)',LA:'var(--LA)',LB:'var(--LB)',L:'var(--LA)'};
-  const items=dayCodes(M,d).map(c=>{const x=st.shifts[d.kind][c];return {t:'ヘルプ '+nameOf(d.kind,c),note:`${x.s}–${x.e}`,col:col[c],fn:()=>set(c)};});
+  const items=dayCodes(M,d).filter(c=>CAT(c)==='L').map(c=>{const x=st.shifts[d.kind][c];return {t:'ヘルプ '+nameOf(d.kind,c),note:`${x.s}–${x.e}`,col:col[c],fn:()=>set(c)};});
   items.push({t:'ヘルプなし（消す）',dis:!helpOf(M,iso),fn:()=>set('')});
   const t3=isThree(M,iso);M.three=M.three||{};
   items.push(t3?{t:'3人回しをやめる（ヘルプで埋める）',col:'var(--off)',fn:()=>{M.three[iso]='off';save();render();toast('3人回しをやめました。足りない番はヘルプ列に出ます。「自動作成」で作り直してください');}}
@@ -667,6 +668,7 @@ document.addEventListener('input',e=>{
   const k=el.dataset.in;if(!k)return;
   if(k==='sh'){const x=S.settings.shifts[el.dataset.k][el.dataset.c];x[el.dataset.f]=el.dataset.f==='b'?(+el.value||0):el.value;$(`h-${el.dataset.k}-${el.dataset.c}`).textContent=fmtH(shH(x))+'h';save();renderLegend();return;}
   if(k==='req'){S.settings.req[el.dataset.k][el.dataset.c]=Math.max(0,+el.value||0);save();return;}
+  if(k==='auto3'){S.settings.auto3=el.checked;save();return;}
   if(k==='num'){const v=+el.value;if(v>=0)S.settings[el.dataset.k]=v;save();renderLegend();return;}
   const m=S.members.find(z=>z.id===el.dataset.m);if(!m)return;
   if(k==='name')m.name=el.value;

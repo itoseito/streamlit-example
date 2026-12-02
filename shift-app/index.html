@@ -58,7 +58,7 @@ main{padding-block:6px 56px}
 .p-OFF{background:var(--off);color:var(--offInk);font-weight:500}
 .p-WOFF{background:var(--card);color:var(--sun);box-shadow:inset 0 0 0 2px var(--PL)}
 .p-N{background:transparent;color:var(--line);box-shadow:inset 0 0 0 1.5px var(--line);border-style:dashed}
-.p-X{background:repeating-linear-gradient(135deg,var(--off) 0 4px,transparent 4px 8px)}
+.p-X{background:repeating-linear-gradient(135deg,var(--off) 0 4px,transparent 4px 8px);color:var(--offInk);font-size:11px;font-weight:500}
 .p u{position:absolute;top:-5px;right:-3px;text-decoration:none;font-size:9px;line-height:1;background:var(--accent);color:var(--accentInk);border-radius:6px;padding:2px 3px}
 .p.miss{box-shadow:0 0 0 2px var(--sun)}
 .sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px}
@@ -174,7 +174,7 @@ const NAME={E:'早番',M:'中番',LA:'遅番(13時)',LB:'遅番(14時)',L:'遅�
 const lateH=(k,c)=>parseInt(S.settings.shifts[k]?.[c]?.s)||'';
 const shortOf=(k,c)=>CAT(c)==='L'?'遅'+lateH(k,c):(SHORT[c]??'');
 const nameOf=(k,c)=>CAT(c)==='L'?`遅番(${lateH(k,c)}時)`:NAME[c];
-const SHORT={E:'早',M:'中',LA:'遅13',LB:'遅14',L:'遅',OFF:'休',WOFF:'希休',PL:'有給',X:'',C:'－'};
+const SHORT={E:'早',M:'中',LA:'遅13',LB:'遅14',L:'遅',OFF:'休',WOFF:'希休',PL:'有給',X:'在籍外',C:'－'};
 const WSHORT={OFF:'休希',E:'早希',L:'遅希',PL:'有給'};
 const KIND={wd:'平日',we:'土曜・祝日',closed:'定休日',closedX:'休業日（公休に含まない）'};
 const autoSt=(iso,wd,hol)=>/-12-(29|30|31)$/.test(iso)?'closedX':wd===0?'closed':(wd===6||hol)?'we':'wd';
@@ -371,7 +371,7 @@ function memberInfo(v,D){
     const w=M.wishes[m.id]||{};const openAct=D.filter(d=>d.kind!=='closed'&&act(m,d.iso));
     const ratio=openAll?openAct.length/openAll:0;
     const pl=openAct.filter(d=>w[d.iso]==='PL').length,wOff=openAct.filter(d=>w[d.iso]==='OFF').length;
-    const tgt=(+m.target||M.target)*ratio;
+    const tgt=ratio<1?Math.round((+m.target||M.target)*ratio*2)/2:(+m.target||M.target);
     return {m,w,pref:m.pref||parseNote(m.note),pl,openN:openAct.length,needOffTotal:Math.round(extraOff(v)*ratio)+pl,needOff:Math.max(0,Math.round(extraOff(v)*ratio)-wOff),tgtAll:tgt,tgtWork:tgt-pl*st.plHours};
   });
 }
@@ -472,7 +472,7 @@ function viewSched(){
   ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">まだ作成していません。希望・有給を入れてから「自動作成」を押してください。</p>'}
   <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span><button data-act="copy">表をコピー</button></div>
   <div class="planner${many?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-  <p class="note" style="margin-top:10px">ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日です。日付を押すと 平日→土祝→定休日（公休に含む）→休業日（公休に含まない）の順に切り替わります。12月29〜31日は最初から休業日です。</p>`;
+  <p class="note" style="margin-top:10px">ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと 平日→土祝→定休日（公休に含む）→休業日（公休に含まない）の順に切り替わります。12月29〜31日は最初から休業日です。</p>`;
 }
 function viewWish(){
   const M=mon(ym),D=days(ym),st=S.settings,ms=S.members.filter(m=>D.some(d=>act(m,d.iso)));
@@ -483,7 +483,7 @@ function viewWish(){
   const P={OFF:'WOFF',E:'E',L:'LA',PL:'PL'};
   const body=D.map(d=>{
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ms.length}">${d.nk?'休業日（公休に含まない）':'定休日'}</td></tr>`;
-    return `<tr class="${rowCls(d)}">${dayCell(d)}${ms.map(m=>{if(!act(m,d.iso))return '<td><span class="p p-X"></span></td>';const c=(M.wishes[m.id]||{})[d.iso]||'';
+    return `<tr class="${rowCls(d)}">${dayCell(d)}${ms.map(m=>{if(!act(m,d.iso))return '<td><span class="p p-X">在籍外</span></td>';const c=(M.wishes[m.id]||{})[d.iso]||'';
       return `<td class="c" data-act="wcell" data-m="${m.id}" data-d="${d.iso}"><span class="p p-${c?P[c]:'N'}">${c?WSHORT[c]:'＋'}</span></td>`;}).join('')}</tr>`;}).join('');
   return `<p class="note">マスを押して選びます。休み希望は1人${st.offWish}日まで（ほかの人と同じ日は不可）、早番・遅番希望は合わせて${st.shiftWish}つまで、有給は制限なし。</p>
   <div class="sum">${cards}</div>

@@ -113,6 +113,7 @@ td.cnt .short{background:var(--sun);color:#fff}
 .chip.ng{background:var(--PL);color:var(--PLink);border-color:var(--PL)}
 .card .meta{display:grid;gap:8px}
 .card .meta input[type=date]{width:10.5em}
+.dt{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .lbl{font-size:13px;color:var(--mute);margin-right:2px}
 .set{display:grid;gap:16px}
 .set section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
@@ -224,10 +225,12 @@ function days(v){
 const closedN=v=>days(v).filter(d=>d.kind==='closed'&&!d.nk).length;
 const extraOff=v=>Math.max(0,mon(v).offTotal-closedN(v));
 function offInfo(){const c=closedN(ym),t=mon(ym).offTotal,D=days(ym),ms=S.members.filter(m=>D.some(d=>act(m,d.iso)));
-  let spare=0;D.forEach(d=>{if(d.kind==='closed')return;const r=S.settings.req[d.kind];spare+=ms.filter(m=>act(m,d.iso)).length-(r.E+r.M+r.L);});
+  let spare=0;D.forEach(d=>{if(d.kind==='closed')return;const r=S.settings.req[d.kind];spare+=ms.filter(m=>inWork(m,d.iso)).length-(r.E+r.M+r.L);});
   const mx=ms.length?c+Math.floor(Math.max(0,spare)/ms.length):0;
   $('offInfo').textContent=`＝ 定休${c}日 ＋ その他${Math.max(0,t-c)}日${t<c?'（定休日より少ないです）':''}${ms.length?`・この人数で全員取れる休みは最大${mx}日`:''}`;}
-const act=(m,iso)=>(!m.start||iso>=m.start)&&(!m.end||iso<=m.end);
+const inWork=(m,iso)=>(!m.start||iso>=m.start)&&(!m.end||iso<=m.end);
+const inRet=(m,iso)=>!!(m.end&&m.leaveEnd&&iso>m.end&&iso<=m.leaveEnd);
+const act=(m,iso)=>inWork(m,iso)||inRet(m,iso);
 
 /* ---------- 特徴テキストの解釈 ---------- */
 function parseNote(t){
@@ -271,7 +274,7 @@ function trial(D,info,st){
   const hrs=(kind,c)=>shH(st.shifts[kind]?.[c]);
   const reqOf=d=>d.kind==='closed'?{E:0,M:0,L:0}:st.req[d.kind];
   const reqT=d=>{const r=reqOf(d);return r.E+r.M+r.L;};
-  const g=info.map(x=>D.map(d=>{if(d.kind==='closed')return 'C';if(!act(x.m,d.iso))return 'X';const w=x.w[d.iso];return w==='PL'?'PL':w==='OFF'?'WOFF':'';}));
+  const g=info.map(x=>D.map(d=>{if(d.kind==='closed')return 'C';if(inRet(x.m,d.iso))return 'PL';if(!inWork(x.m,d.iso))return 'X';const w=x.w[d.iso];return w==='PL'?'PL':w==='OFF'?'WOFF':'';}));
   const rest=(k,i)=>{if(i<0||i>=n)return ((D[0].wd+i)%7+7)%7===0;const c=g[k][i];return c==='C'||c==='OFF'||c==='WOFF'||c==='PL'||c==='X';};
   const lb12=i=>g.some(row=>row[i]==='LB');
   const fixedCat=(k,i)=>{const w=info[k].w[D[i].iso];return w==='E'||w==='L'?w:null;};
@@ -370,11 +373,11 @@ function trial(D,info,st){
 function memberInfo(v,D){
   const M=mon(v),st=S.settings;const openAll=D.filter(d=>d.kind!=='closed').length;
   return S.members.filter(m=>D.some(d=>act(m,d.iso))).map(m=>{
-    const w=M.wishes[m.id]||{};const openAct=D.filter(d=>d.kind!=='closed'&&act(m,d.iso));
+    const w=M.wishes[m.id]||{};const openAct=D.filter(d=>d.kind!=='closed'&&inWork(m,d.iso));const rPL=D.filter(d=>d.kind!=='closed'&&inRet(m,d.iso)).length;
     const ratio=openAll?openAct.length/openAll:0;
     const pl=openAct.filter(d=>w[d.iso]==='PL').length,wOff=openAct.filter(d=>w[d.iso]==='OFF').length;
     const tgt=ratio<1?Math.round((+m.target||M.target)*ratio*2)/2:(+m.target||M.target);
-    return {m,w,pref:m.pref||parseNote(m.note),pl,openN:openAct.length,needOffTotal:Math.round(extraOff(v)*ratio)+pl,needOff:Math.max(0,Math.round(extraOff(v)*ratio)-wOff),tgtAll:tgt,tgtWork:tgt-pl*st.plHours};
+    return {m,w,rPL,pref:m.pref||parseNote(m.note),pl,openN:openAct.length,needOffTotal:Math.round(extraOff(v)*ratio)+pl,needOff:Math.max(0,Math.round(extraOff(v)*ratio)-wOff),tgtAll:tgt+rPL*st.plHours,tgtWork:tgt-pl*st.plHours};
   });
 }
 function generate(){
@@ -389,7 +392,7 @@ function generate(){
 
 /* ---------- 集計 ---------- */
 function cellCode(M,m,d){
-  if(d.kind==='closed')return 'C';if(!act(m,d.iso))return 'X';
+  if(d.kind==='closed')return 'C';if(inRet(m,d.iso))return 'PL';if(!inWork(m,d.iso))return 'X';
   const c=M.sched?.[m.id]?.[d.iso];const w=M.wishes[m.id]?.[d.iso];
   if(w==='PL')return 'PL';if(c==='OFF'&&w==='OFF')return 'WOFF';if(c==='WOFF'&&w!=='OFF')return 'OFF';
   return c||'';
@@ -444,7 +447,8 @@ function viewSched(){
   const warn=[];
   {const sh=st.shifts;let cap=0,low=0,slots=0;D.forEach(d=>{if(d.kind==='closed')return;const r=st.req[d.kind],L=CODES[d.kind].filter(c=>CAT(c)==='L').map(c=>shH(sh[d.kind][c]));cap+=r.E*shH(sh[d.kind].E)+r.M*shH(sh[d.kind].M)+r.L*Math.max(...L);low+=r.E*shH(sh[d.kind].E)+r.M*shH(sh[d.kind].M)+r.L*Math.min(...L);slots+=r.E+r.M+r.L;});
    const need=ss.reduce((a,x)=>a+x.tgtWork,0);const work=ss.reduce((a,x)=>a+x.openN-x.needOffTotal,0);
-   if(work<=slots+0.5){if(need>cap+0.05)warn.push(`この月の枠では全員の目標に届きません（必要${fmtH(need)}h／最大${fmtH(cap)}h、1人あたり約${fmtH((need-cap)/ss.length)}h不足）。目標時間か休日数を見直してください`);
+   if(work<slots-0.5)warn.push(`この月は人手が${Math.round(slots-work)}人日足りません（必要${slots}人日／公休を全部取ると出勤できるのは${Math.round(work)}人日）。公休を減らす・ヘルプを入れるなどしないと、どこかの日が人数不足になります`);
+   if(Math.abs(work-slots)<0.5){if(need>cap+0.05)warn.push(`この月の枠では全員の目標に届きません（必要${fmtH(need)}h／最大${fmtH(cap)}h、1人あたり約${fmtH((need-cap)/ss.length)}h不足）。目標時間か休日数を見直してください`);
      else if(need<low-0.05)warn.push(`この月の枠では目標を超えてしまいます（必要${fmtH(need)}h／最小${fmtH(low)}h）`);}}
   if(M.sched){
     D.forEach(d=>{if(d.kind==='closed')return;const r=st.req[d.kind],cnt={E:0,M:0,L:0};ss.forEach(x=>{const c=CAT(cellCode(M,x.m,d));if(c)cnt[c]++;});
@@ -463,10 +467,10 @@ function viewSched(){
   const body=D.map(d=>{
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length}">${d.nk?'休業日（公休に含まない）':'定休日'}</td><td class="cnt"></td></tr>`;
     const cnt={E:0,M:0,L:0};
-    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(act(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=w[d.iso];
+    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(inRet(x.m,d.iso)?'PL':inWork(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=w[d.iso];
       if(CAT(c))cnt[CAT(c)]++;
       const mark=(ws==='E'||ws==='L')&&CAT(c)===ws?'<u>希</u>':'';const miss=M.sched&&(((ws==='E'||ws==='L')&&CAT(c)!==ws)||(ws==='OFF'&&c!=='WOFF'))?' miss':'';
-      return `<td class="c"${c==='X'?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${c||'N'}${miss}">${c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
+      return `<td class="c"${c==='X'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${c||'N'}${miss}">${inRet(x.m,d.iso)?'有給消化':c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
     const r=st.req[d.kind];
     const ct=M.sched?['E','M','L'].map(k=>`<span class="${k}${cnt[k]<r[k]||(k==='L'&&cnt.L!==r.L)?' short':''}" title="${NAME[k]}">${cnt[k]}</span>`).join(''):'';
     return `<tr class="${rowCls(d)}">${dayCell(d)}${cells}<td class="cnt">${ct}</td></tr>`;}).join('');
@@ -486,7 +490,7 @@ function viewWish(){
   const P={OFF:'WOFF',E:'E',L:'LA',PL:'PL'};
   const body=D.map(d=>{
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ms.length}">${d.nk?'休業日（公休に含まない）':'定休日'}</td></tr>`;
-    return `<tr class="${rowCls(d)}">${dayCell(d)}${ms.map(m=>{if(!act(m,d.iso))return '<td><span class="p p-X">在籍外</span></td>';const c=(M.wishes[m.id]||{})[d.iso]||'';
+    return `<tr class="${rowCls(d)}">${dayCell(d)}${ms.map(m=>{if(inRet(m,d.iso))return '<td><span class="p p-PL">有給消化</span></td>';if(!inWork(m,d.iso))return '<td><span class="p p-X">在籍外</span></td>';const c=(M.wishes[m.id]||{})[d.iso]||'';
       return `<td class="c" data-act="wcell" data-m="${m.id}" data-d="${d.iso}"><span class="p p-${c?P[c]:'N'}">${c?WSHORT[c]:'＋'}</span></td>`;}).join('')}</tr>`;}).join('');
   return `<p class="note">マスを押して選びます。休み希望は1人${st.offWish}日まで（ほかの人と同じ日は不可）、早番・遅番希望は合わせて${st.shiftWish}つまで、有給は制限なし。</p>
   <div class="sum">${cards}</div>
@@ -502,11 +506,19 @@ function chipsHtml(m){
    <span class="lbl">好きな番</span><select data-in="pshift" data-m="${m.id}">${opt(p.shift,[['','なし'],['E','早番'],['M','中番'],['L','遅番']])}</select>
    <span class="lbl">苦手</span><select data-in="pavoid" data-m="${m.id}">${opt(p.avoid,[['','なし'],['E','早番'],['M','中番'],['L','遅番']])}</select></div>`;
 }
+function tenure(m){const D=days(ym),[,mo]=ymParts(ym),a=D.filter(d=>inWork(m,d.iso)),r=D.filter(d=>inRet(m,d.iso)&&d.kind!=='closed');
+  if(m.leaveEnd&&!m.end)return '退職日を使うときは最終出勤日も入れてください';
+  if(m.leaveEnd&&m.end&&m.leaveEnd<=m.end)return '退職日は最終出勤日より後の日にしてください';
+  if(!m.start&&!m.end)return 'ずっと在籍（入社日・最終出勤日なし）';
+  if(!a.length&&!r.length)return `${mo}月は在籍していません（シフトに出ません）`;
+  const rt=r.length?`、${r[0].d}日〜${r[r.length-1].d}日は有給消化${r.length}日（${fmtH(r.length*S.settings.plHours)}h）`:'';
+  if(a.length===D.length)return `${mo}月はまるまる出勤`;
+  return `${mo}月は ${a.length?`${a[0].d}日〜${a[a.length-1].d}日 出勤`:'出勤なし'}${rt}。目標時間と公休は出勤する日数に合わせて減ります`;}
 function viewMem(){
   const cards=S.members.map((m,k)=>`<div class="card"><div class="hd"><input value="${esc(m.name)}" data-in="name" data-m="${m.id}" aria-label="名前"><button class="ic" data-act="up" data-m="${m.id}" aria-label="上へ" ${k?'':'disabled'}>↑</button><button class="ic" data-act="down" data-m="${m.id}" aria-label="下へ" ${k<S.members.length-1?'':'disabled'}>↓</button><button data-act="del" data-m="${m.id}">${delArm===m.id?'本当に削除':'削除'}</button></div>
     <label class="lbl" for="note-${m.id}">休みの取り方・シフトの特徴</label><textarea id="note-${m.id}" data-in="note" data-m="${m.id}" placeholder="例: 日曜に続けて月曜も休みたい / 水曜休みが好き / 遅番が好き">${esc(m.note)}</textarea>
     <div id="chips-${m.id}">${chipsHtml(m)}</div>
-    <div class="meta"><label class="f">入社・異動日 <input type="date" value="${esc(m.start)}" data-in="start" data-m="${m.id}"></label><label class="f">最終日 <input type="date" value="${esc(m.end)}" data-in="end" data-m="${m.id}"></label><label class="f">個別の目標 <input type="number" step="0.5" min="0" value="${esc(m.target)}" placeholder="共通" data-in="target" data-m="${m.id}"> h</label></div></div>`).join('');
+    <div class="meta"><div class="dt"><label class="f">入社日（この日から出勤） <input type="date" value="${esc(m.start)}" data-in="start" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="start" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">最終出勤日（この日まで） <input type="date" value="${esc(m.end)}" data-in="end" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="end" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">退職日（有給消化の最後の日） <input type="date" value="${esc(m.leaveEnd||'')}" data-in="leaveEnd" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="leaveEnd" data-m="${m.id}">消す</button></div><p class="note" style="margin:0">最終出勤日の翌日から退職日までの営業日は、すべて有給（消化）になります。日曜・休業日はそのままです。</p><p class="note" id="ten-${m.id}" style="margin:0">${tenure(m)}</p><label class="f">個別の目標 <input type="number" step="0.5" min="0" value="${esc(m.target)}" placeholder="共通" data-in="target" data-m="${m.id}"> h</label></div></div>`).join('');
   return `<div class="row"><b>${S.members.length}人</b><button class="go" data-act="add">＋ メンバー追加</button><span class="note" style="margin:0">文章を書くと自動で読み取ります。読み取り結果はボタンで直せます。入れ替わりは「入社・異動日」「最終日」で、その月の途中から・途中までの人も作れます。</span></div><div class="cards">${cards}</div>`;
 }
 function viewSet(){
@@ -599,6 +611,7 @@ document.addEventListener('click',e=>{
     case 'del':if(delArm!==mid){delArm=mid;render();break;}S.members.splice(mi,1);delArm=null;save();render();toast('削除しました');break;
     case 'pday':{const w=+t.dataset.w;const p=m.pref;const v=p.days[w]||0;const nv=v===0?1:v===1?-1:0;if(nv)p.days[w]=nv;else delete p.days[w];save();$('chips-'+mid).innerHTML=chipsHtml(m);break;}
     case 'pflag':{const k=t.dataset.k;m.pref[k]=!m.pref[k];if(m.pref[k])m.pref[k==='streak'?'spread':'streak']=false;save();$('chips-'+mid).innerHTML=chipsHtml(m);break;}
+    case 'clrDate':m[t.dataset.f]='';save();render();toast('日付を消しました');break;
     case 'export':$('json').value=JSON.stringify(S);toast('下の欄に書き出しました');break;
     case 'copyJson':copyText($('json').value||JSON.stringify(S),'コピーしました');break;
     case 'import':importText($('json').value);break;
@@ -622,7 +635,7 @@ document.addEventListener('input',e=>{
   const m=S.members.find(z=>z.id===el.dataset.m);if(!m)return;
   if(k==='name')m.name=el.value;
   if(k==='note'){m.note=el.value;m.pref=parseNote(el.value);$('chips-'+m.id).innerHTML=chipsHtml(m);}
-  if(k==='start')m.start=el.value;if(k==='end')m.end=el.value;if(k==='target')m.target=el.value;
+  if(k==='start'||k==='end'||k==='leaveEnd'){m[k]=el.value;$('ten-'+m.id).textContent=tenure(m);}if(k==='target')m.target=el.value;
   S.sample=false;save();
 });
 function rerenderKeep(){const sc=scrollY;render();$('tgt').focus();scrollTo(0,sc);}

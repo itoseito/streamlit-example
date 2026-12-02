@@ -506,19 +506,22 @@ function chipsHtml(m){
    <span class="lbl">好きな番</span><select data-in="pshift" data-m="${m.id}">${opt(p.shift,[['','なし'],['E','早番'],['M','中番'],['L','遅番']])}</select>
    <span class="lbl">苦手</span><select data-in="pavoid" data-m="${m.id}">${opt(p.avoid,[['','なし'],['E','早番'],['M','中番'],['L','遅番']])}</select></div>`;
 }
+function kindOn(iso){return days(iso.slice(0,7))[+iso.slice(8)-1].kind;}
+function calcLeave(m){const n=parseInt(m.plLeft);if(!m.end||!(n>=0))return;if(n===0){m.leaveEnd='';return;}
+  const dt=new Date(m.end+'T00:00');let c=0,g=0;while(c<n&&g++<400){dt.setDate(dt.getDate()+1);if(kindOn(keyOf(dt))!=='closed')c++;}m.leaveEnd=keyOf(dt);}
 function tenure(m){const D=days(ym),[,mo]=ymParts(ym),a=D.filter(d=>inWork(m,d.iso)),r=D.filter(d=>inRet(m,d.iso)&&d.kind!=='closed');
   if(m.leaveEnd&&!m.end)return '退職日を使うときは最終出勤日も入れてください';
   if(m.leaveEnd&&m.end&&m.leaveEnd<=m.end)return '退職日は最終出勤日より後の日にしてください';
   if(!m.start&&!m.end)return 'ずっと在籍（入社日・最終出勤日なし）';
   if(!a.length&&!r.length)return `${mo}月は在籍していません（シフトに出ません）`;
-  const rt=r.length?`、${r[0].d}日〜${r[r.length-1].d}日は有給消化${r.length}日（${fmtH(r.length*S.settings.plHours)}h）`:'';
+  const rt=r.length?`、${r[0].d}日〜${r[r.length-1].d}日は有給消化${r.length}日（${fmtH(r.length*S.settings.plHours)}h）${m.leaveEnd.startsWith(ym)?`、${+m.leaveEnd.slice(8)}日で退職`:''}`:'';
   if(a.length===D.length)return `${mo}月はまるまる出勤`;
   return `${mo}月は ${a.length?`${a[0].d}日〜${a[a.length-1].d}日 出勤`:'出勤なし'}${rt}。目標時間と公休は出勤する日数に合わせて減ります`;}
 function viewMem(){
   const cards=S.members.map((m,k)=>`<div class="card"><div class="hd"><input value="${esc(m.name)}" data-in="name" data-m="${m.id}" aria-label="名前"><button class="ic" data-act="up" data-m="${m.id}" aria-label="上へ" ${k?'':'disabled'}>↑</button><button class="ic" data-act="down" data-m="${m.id}" aria-label="下へ" ${k<S.members.length-1?'':'disabled'}>↓</button><button data-act="del" data-m="${m.id}">${delArm===m.id?'本当に削除':'削除'}</button></div>
     <label class="lbl" for="note-${m.id}">休みの取り方・シフトの特徴</label><textarea id="note-${m.id}" data-in="note" data-m="${m.id}" placeholder="例: 日曜に続けて月曜も休みたい / 水曜休みが好き / 遅番が好き">${esc(m.note)}</textarea>
     <div id="chips-${m.id}">${chipsHtml(m)}</div>
-    <div class="meta"><div class="dt"><label class="f">入社日（この日から出勤） <input type="date" value="${esc(m.start)}" data-in="start" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="start" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">最終出勤日（この日まで） <input type="date" value="${esc(m.end)}" data-in="end" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="end" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">退職日（有給消化の最後の日） <input type="date" value="${esc(m.leaveEnd||'')}" data-in="leaveEnd" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="leaveEnd" data-m="${m.id}">消す</button></div><p class="note" style="margin:0">最終出勤日の翌日から退職日までの営業日は、すべて有給（消化）になります。日曜・休業日はそのままです。</p><p class="note" id="ten-${m.id}" style="margin:0">${tenure(m)}</p><label class="f">個別の目標 <input type="number" step="0.5" min="0" value="${esc(m.target)}" placeholder="共通" data-in="target" data-m="${m.id}"> h</label></div></div>`).join('');
+    <div class="meta"><div class="dt"><label class="f">入社日（この日から出勤） <input type="date" value="${esc(m.start)}" data-in="start" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="start" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">最終出勤日（この日まで） <input type="date" value="${esc(m.end)}" data-in="end" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="end" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">残りの有給 <input type="number" id="pl-${m.id}" min="0" max="60" step="1" value="${esc(m.plLeft??'')}" placeholder="—" data-in="plLeft" data-m="${m.id}"> 日</label><span class="note" style="margin:0">入れると退職日を自動で決めます</span></div><div class="dt"><label class="f">退職日（有給消化の最後の日） <input type="date" id="le-${m.id}" value="${esc(m.leaveEnd||'')}" data-in="leaveEnd" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="leaveEnd" data-m="${m.id}">消す</button></div><p class="note" style="margin:0">最終出勤日の翌日から退職日までの営業日は、すべて有給（消化）になります。日曜・休業日は数えません。残りの有給を入れると、その日数だけ営業日を数えた日が退職日になります（例：16日が最終出勤で残り2日なら、17日・18日が有給で18日が退職日）。退職日は直接どの日にでも変えられます。</p><p class="note" id="ten-${m.id}" style="margin:0">${tenure(m)}</p><label class="f">個別の目標 <input type="number" step="0.5" min="0" value="${esc(m.target)}" placeholder="共通" data-in="target" data-m="${m.id}"> h</label></div></div>`).join('');
   return `<div class="row"><b>${S.members.length}人</b><button class="go" data-act="add">＋ メンバー追加</button><span class="note" style="margin:0">文章を書くと自動で読み取ります。読み取り結果はボタンで直せます。入れ替わりは「入社・異動日」「最終日」で、その月の途中から・途中までの人も作れます。</span></div><div class="cards">${cards}</div>`;
 }
 function viewSet(){
@@ -611,7 +614,7 @@ document.addEventListener('click',e=>{
     case 'del':if(delArm!==mid){delArm=mid;render();break;}S.members.splice(mi,1);delArm=null;save();render();toast('削除しました');break;
     case 'pday':{const w=+t.dataset.w;const p=m.pref;const v=p.days[w]||0;const nv=v===0?1:v===1?-1:0;if(nv)p.days[w]=nv;else delete p.days[w];save();$('chips-'+mid).innerHTML=chipsHtml(m);break;}
     case 'pflag':{const k=t.dataset.k;m.pref[k]=!m.pref[k];if(m.pref[k])m.pref[k==='streak'?'spread':'streak']=false;save();$('chips-'+mid).innerHTML=chipsHtml(m);break;}
-    case 'clrDate':m[t.dataset.f]='';save();render();toast('日付を消しました');break;
+    case 'clrDate':m[t.dataset.f]='';if(t.dataset.f==='leaveEnd')m.plLeft='';save();render();toast('日付を消しました');break;
     case 'export':$('json').value=JSON.stringify(S);toast('下の欄に書き出しました');break;
     case 'copyJson':copyText($('json').value||JSON.stringify(S),'コピーしました');break;
     case 'import':importText($('json').value);break;
@@ -635,7 +638,8 @@ document.addEventListener('input',e=>{
   const m=S.members.find(z=>z.id===el.dataset.m);if(!m)return;
   if(k==='name')m.name=el.value;
   if(k==='note'){m.note=el.value;m.pref=parseNote(el.value);$('chips-'+m.id).innerHTML=chipsHtml(m);}
-  if(k==='start'||k==='end'||k==='leaveEnd'){m[k]=el.value;$('ten-'+m.id).textContent=tenure(m);}if(k==='target')m.target=el.value;
+  if(k==='start'||k==='end'||k==='leaveEnd'){m[k]=el.value;if(k==='leaveEnd'){m.plLeft='';$('pl-'+m.id).value='';}if(k==='end'&&m.plLeft!==''&&m.plLeft!=null){calcLeave(m);$('le-'+m.id).value=m.leaveEnd||'';}$('ten-'+m.id).textContent=tenure(m);}
+  if(k==='plLeft'){m.plLeft=el.value;calcLeave(m);$('le-'+m.id).value=m.leaveEnd||'';$('ten-'+m.id).textContent=tenure(m);}if(k==='target')m.target=el.value;
   S.sample=false;save();
 });
 function rerenderKeep(){const sc=scrollY;render();$('tgt').focus();scrollTo(0,sc);}

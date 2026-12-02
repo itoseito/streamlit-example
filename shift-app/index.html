@@ -2,132 +2,153 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: a manager's daily tool, dense and exact
-   IDEA a metro line map: each shift is a coloured line, each person a track through the month
-   PICTURE the month grid itself, cells painted in line colours
-   COLOUR white / near-black, amber early, green middle, blue late, red paid leave
-   TYPE Figtree 800 + Noto Sans JP
-   LAYOUT title + month controls across the top, line legend, then the full-width grid; phone: controls wrap, grid scrolls */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#5b6470,#9aa3ad);--line:light-dark(#e2e5e9,#262c35);--panel:light-dark(#f5f6f8,#151a21);--E:#ffb400;--Eink:#3a2a00;--M:#00a05a;--L:#0a5cff;--LB:light-dark(#5d8dff,#4f7fe6);--PL:#e6261f;--off:light-dark(#eceef1,#1d232b);--sat:light-dark(#0a5cff,#80a8ff);--sun:light-dark(#e6261f,#ff7a73);--warn:light-dark(#fff1f0,#3a1715)}
+/* VOICE everyday tool for a shop manager: soft, friendly, very easy to read
+   IDEA a pastel day planner: one row per day, scrolled top to bottom like a notebook
+   PICTURE the month as a vertical planner, each shift a candy-coloured pill
+   COLOUR blush-white ground, plum ink, butter early, mint middle, sky / lilac late, pink paid leave
+   TYPE M PLUS Rounded 1c 800 + M PLUS Rounded 1c
+   LAYOUT title and month controls, member summary cards, then the long day-by-day planner; phone: same, cards in 2 columns */
+:root{color-scheme:light dark;--bg:light-dark(#fff7fa,#1d1922);--card:light-dark(#ffffff,#28222f);--ink:light-dark(#4a3b52,#f3ecf7);--mute:light-dark(#9a879f,#b3a5b9);--line:light-dark(#f2e2ec,#3a3142);--accent:#ff9cbd;--accentInk:#5a1f3a;--E:#ffe7a1;--Eink:#7a5600;--M:#c4efd6;--Mink:#1f6b45;--LA:#cde2ff;--LAink:#2b5aa8;--LB:#e1dbff;--LBink:#5546a8;--PL:#ffcfdc;--PLink:#b0304f;--off:light-dark(#f5eef3,#332b39);--offInk:light-dark(#b5a3b5,#8c7d92);--sat:light-dark(#5b8fe0,#9dbdf5);--sun:light-dark(#e36a8e,#ff9cbd);--warn:light-dark(#fff0f4,#3a2430);--good:light-dark(#2f9a66,#7fdcaa)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 [hidden]{display:none!important}
-body{background:var(--bg);color:var(--ink);font:15px/1.55 Figtree,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip}
 .band{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
-header{padding-block:22px 10px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;justify-content:space-between}
-h1{font:800 clamp(28px,4vw,40px)/1.05 Figtree,"Noto Sans JP",sans-serif;letter-spacing:-.02em;margin:0}
+.wrap{max-width:980px;margin:0 auto}
+header{padding-block:24px 8px}
+.hd1{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+h1{font-weight:800;font-size:clamp(28px,5vw,38px);line-height:1.05;letter-spacing:-.01em;margin:0}
+h1 small{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--accent);margin-left:6px;vertical-align:middle;box-shadow:18px 0 0 var(--M),36px 0 0 var(--LA)}
 .sub{margin:6px 0 0;color:var(--mute);font-size:14px}
-.ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
-.mon{display:flex;align-items:center;gap:4px;font-weight:800;font-size:20px}
-.mon span{min-width:7.2em;text-align:center}
-button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 12px;min-height:40px}
-button:hover{border-color:var(--mute)}
-button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--L);outline-offset:1px}
-button.go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700;padding-inline:18px}
-button.ic{width:40px;padding:0}
+.mon{display:flex;align-items:center;gap:6px;font-weight:800;font-size:22px}
+.mon span{min-width:6.6em;text-align:center}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 12px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 60%,transparent);outline-offset:1px}
+button.go{background:var(--accent);color:var(--accentInk);border-color:var(--accent);font-weight:800;padding-inline:20px}
+button.go:hover{filter:brightness(1.04)}
+button.ic{width:40px;padding:0;font-size:18px}
 button:disabled{opacity:.4;cursor:default}
 label.f{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute);white-space:nowrap}
-input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
-input[type=number]{width:5.2em}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding-block:6px 12px;font-size:13px;color:var(--mute)}
-.legend b{display:inline-block;min-width:2.4em;padding:1px 6px;border-radius:5px;text-align:center;color:#fff;font-weight:700;margin-right:4px}
-.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto}
-.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 14px;font-weight:600;color:var(--mute);white-space:nowrap}
-.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
-main{padding-block:16px 48px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+input[type=number]{width:5em}
+.ctl .sp{flex:1}
+.legend{display:flex;flex-wrap:wrap;gap:6px 8px;padding-block:12px 4px;font-size:13px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px}
+.tabs{display:flex;gap:6px;padding-block:10px;overflow-x:auto}
+.tabs button{border-color:transparent;background:none;font-weight:700;color:var(--mute);white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);border-color:var(--line);box-shadow:0 2px 0 var(--line)}
+main{padding-block:6px 56px}
 .note{font-size:14px;color:var(--mute);margin:0 0 10px}
 .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:12px}
-.warn{background:var(--warn);border-radius:8px;padding:8px 12px;font-size:14px;margin-bottom:12px}
-.warn li{margin-left:1em}
-.ok{color:var(--M);font-weight:700;font-size:14px}
-.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
-table.grid{border-collapse:separate;border-spacing:0;font-size:13px;white-space:nowrap}
-.grid th,.grid td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0;text-align:center;height:38px}
-.grid .nm{position:sticky;left:0;background:var(--bg);z-index:2;text-align:left;padding:0 10px;min-width:6.5em;max-width:9em;overflow:hidden;text-overflow:ellipsis;font-weight:700}
-.grid thead th{position:sticky;top:0;background:var(--bg);z-index:1}
-.grid thead .nm{z-index:3}
-.dh{width:40px;min-width:40px;cursor:pointer;line-height:1.1;font-weight:400}
-.dh b{display:block;font-size:14px}
-.dh i{font-style:normal;font-size:11px;color:var(--mute)}
-.dh s{display:block;text-decoration:none;font-size:10px;color:var(--sun);font-weight:700}
-.dh.w6 i,.dh.k-we i{color:var(--sat)}
-.dh.k-closed{background:var(--off)!important}
-.dh.k-closed i,.dh.w0 i{color:var(--sun)}
-.c{cursor:pointer;position:relative;font-weight:700;font-size:12px}
-.c:hover{filter:brightness(.93)}
-.c-E{background:var(--E);color:var(--Eink)}
-.c-M{background:var(--M);color:#fff}
-.c-LA,.c-L{background:var(--L);color:#fff}
-.c-LB{background:var(--LB);color:#fff}
-.c-OFF{background:var(--off);color:var(--mute)}
-.c-WOFF{background:var(--off);color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
-.c-PL{background:var(--PL);color:#fff}
-.c-C{background:var(--off);color:var(--mute);cursor:default;font-weight:400}
-.c-X{background:repeating-linear-gradient(135deg,var(--off) 0 4px,transparent 4px 8px);cursor:default}
-.c u{position:absolute;top:1px;right:2px;text-decoration:none;font-size:9px;line-height:1;opacity:.9}
-.c.miss{box-shadow:inset 0 0 0 2px var(--PL)}
-.w-OFF{background:var(--off);box-shadow:inset 0 0 0 2px var(--ink)}
-.w-E{background:color-mix(in srgb,var(--E) 35%,var(--bg))}
-.w-L{background:color-mix(in srgb,var(--L) 25%,var(--bg))}
-.w-PL{background:var(--PL);color:#fff}
-.st{padding:0 8px!important;font-variant-numeric:tabular-nums;text-align:right!important;font-weight:600}
-.st.bad{color:var(--PL)}
-.st.good{color:var(--M)}
-tfoot td{font-size:12px;color:var(--mute);height:26px!important;font-variant-numeric:tabular-nums}
-tfoot td.short{color:#fff;background:var(--PL);font-weight:700}
-tfoot .nm{font-weight:600;color:var(--mute)}
-.pop{position:fixed;z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:8px;display:grid;gap:4px;min-width:12em}
-.pop h4{margin:2px 4px 4px;font-size:13px;color:var(--mute);font-weight:600}
-.pop button{text-align:left;display:flex;gap:8px;align-items:center;min-height:38px}
+.warn{background:var(--warn);border-radius:16px;padding:10px 16px;font-size:14px;margin-bottom:14px}
+.warn li{margin-left:1.1em}
+.ok{display:inline-block;color:var(--good);font-weight:700;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 14px;margin:0 0 14px}
+.p{display:inline-flex;align-items:center;justify-content:center;min-width:100%;height:30px;border-radius:10px;font-weight:700;font-size:13px;position:relative;white-space:nowrap}
+.p-E{background:var(--E);color:var(--Eink)}
+.p-M{background:var(--M);color:var(--Mink)}
+.p-LA,.p-L{background:var(--LA);color:var(--LAink)}
+.p-LB{background:var(--LB);color:var(--LBink)}
+.p-PL{background:var(--PL);color:var(--PLink)}
+.p-OFF{background:var(--off);color:var(--offInk);font-weight:500}
+.p-WOFF{background:var(--card);color:var(--sun);box-shadow:inset 0 0 0 2px var(--PL)}
+.p-N{background:transparent;color:var(--line);box-shadow:inset 0 0 0 1.5px var(--line);border-style:dashed}
+.p-X{background:repeating-linear-gradient(135deg,var(--off) 0 4px,transparent 4px 8px)}
+.p u{position:absolute;top:-5px;right:-3px;text-decoration:none;font-size:9px;line-height:1;background:var(--accent);color:var(--accentInk);border-radius:6px;padding:2px 3px}
+.p.miss{box-shadow:0 0 0 2px var(--sun)}
+.sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
+.sc b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc .big{font-size:26px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.sc .big small{font-size:13px;font-weight:500;color:var(--mute)}
+.sc .bar{height:8px;border-radius:8px;background:var(--off);margin:8px 0 6px;overflow:hidden}
+.sc .bar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--M),var(--LA))}
+.sc .mt{font-size:12px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap}
+.dv{font-weight:700;border-radius:999px;padding:0 8px;font-size:12px;background:var(--off)}
+.dv.good{color:var(--good)}
+.dv.bad{color:var(--PLink);background:var(--PL)}
+.planner{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 8px 8px}
+.planner.many{overflow-x:auto}
+table.pl{width:100%;border-collapse:separate;border-spacing:0 3px;table-layout:fixed}
+.pl th{position:sticky;top:0;z-index:2;background:var(--card);font-size:13px;font-weight:700;padding:8px 2px 6px;border-bottom:2px solid var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl th small{display:block;font-weight:500;color:var(--mute);font-size:11px}
+.pl th.dcol,.pl td.dc{width:64px;text-align:left}
+.pl th.ccol{width:72px}
+.pl td{padding:0 2px;text-align:center;vertical-align:middle}
+.pl td.c{cursor:pointer}
+.pl td.c:hover .p{filter:brightness(.96);transform:translateY(-1px)}
+td.dc{cursor:pointer;padding-left:6px;white-space:nowrap;line-height:1.15}
+td.dc b{font-size:16px;font-variant-numeric:tabular-nums}
+td.dc i{font-style:normal;font-size:12px;margin-left:3px;color:var(--mute);font-weight:700}
+td.dc s{display:block;text-decoration:none;font-size:10px;color:var(--sun);overflow:hidden;text-overflow:ellipsis}
+tr.w6 td.dc i,tr.k-we td.dc i{color:var(--sat)}
+tr.hol td.dc i{color:var(--sun)}
+tr.closed td{height:22px}
+tr.closed td.dc{color:var(--offInk)}
+tr.closed td.dc b{font-size:13px}
+tr.closed td.dc i{color:var(--sun)}
+td.cl{font-size:12px;color:var(--offInk);background:var(--off);border-radius:8px}
+td.cnt{font-size:11px;white-space:nowrap}
+td.cnt span{display:inline-block;min-width:18px;border-radius:6px;margin:0 1px;font-weight:700;font-variant-numeric:tabular-nums;line-height:18px}
+td.cnt .E{background:var(--E);color:var(--Eink)}td.cnt .M{background:var(--M);color:var(--Mink)}td.cnt .L{background:var(--LA);color:var(--LAink)}
+td.cnt .short{background:var(--sun);color:#fff}
+.pop{position:fixed;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(120,60,100,.18);padding:10px;display:grid;gap:5px;min-width:13em}
+.pop h4{margin:2px 6px 4px;font-size:13px;color:var(--mute);font-weight:700}
+.pop button{text-align:left;display:flex;gap:8px;align-items:center;min-height:40px;border-radius:12px}
 .pop button small{color:var(--mute);margin-left:auto;font-size:12px}
-.pop i{display:inline-block;width:14px;height:14px;border-radius:3px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
-.card{border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;background:var(--panel)}
+.pop i{display:inline-block;width:16px;height:16px;border-radius:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:20px;padding:16px;display:grid;gap:10px;background:var(--card)}
 .card .hd{display:flex;gap:6px;align-items:center}
 .card .hd input{flex:1;font-weight:700}
 .card textarea{width:100%;min-height:64px;resize:vertical}
 .chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:13px}
-.chip{min-height:32px;padding:3px 9px;border-radius:16px;font-size:13px}
-.chip.on{background:var(--M);color:#fff;border-color:var(--M)}
-.chip.ng{background:var(--PL);color:#fff;border-color:var(--PL)}
-.card .meta{display:flex;flex-wrap:wrap;gap:8px 12px}
-.card .meta input[type=date]{width:10em}
+.chip{min-height:32px;padding:3px 10px;font-size:13px}
+.chip.on{background:var(--M);color:var(--Mink);border-color:var(--M)}
+.chip.ng{background:var(--PL);color:var(--PLink);border-color:var(--PL)}
+.card .meta{display:grid;gap:8px}
+.card .meta input[type=date]{width:10.5em}
 .lbl{font-size:13px;color:var(--mute);margin-right:2px}
-.set{display:grid;gap:22px;max-width:900px}
+.set{display:grid;gap:16px}
+.set section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
 .set h3{margin:0 0 8px;font-size:17px}
 .set table{border-collapse:collapse;font-size:14px}
 .set td,.set th{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
 .set input[type=time]{width:7.5em}
 .set textarea{width:100%;min-height:90px;font-size:13px;font-family:ui-monospace,monospace}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;max-width:90vw}
-@media(max-width:600px){header{align-items:flex-start}.mon{font-size:18px}.dh{width:36px;min-width:36px}.grid .nm{min-width:5em}}
+.scroll{overflow-x:auto}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;z-index:30;max-width:90vw}
+@media(max-width:600px){.mon{font-size:19px}.pl th.dcol,.pl td.dc{width:46px}.pl th.ccol{width:0;display:none}td.cnt{display:none}.p{font-size:12px;height:30px}.sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sc .big{font-size:22px}td.dc s{display:none}}
 </style>
 
-<header class="band">
-  <div>
-    <h1>シフト作成</h1>
-    <p class="sub">希望を入れて「自動作成」。セルを押すと手で直せます。</p>
+<div class="band"><div class="wrap">
+<header>
+  <div class="hd1">
+    <div><h1>シフト作成<small></small></h1><p class="sub">希望を入れて「自動作成」。マスを押すと手で直せます。</p></div>
+    <div class="mon"><button class="ic" data-act="prev" aria-label="前の月">‹</button><span id="monLbl"></span><button class="ic" data-act="next" aria-label="次の月">›</button></div>
   </div>
   <div class="ctl">
-    <div class="mon"><button class="ic" data-act="prev" aria-label="前の月">‹</button><span id="monLbl"></span><button class="ic" data-act="next" aria-label="次の月">›</button></div>
     <label class="f">目標実働 <input id="tgt" type="number" min="0" step="0.5"> h</label>
     <label class="f">日曜以外の休み <input id="offd" type="number" min="0" max="20"> 日</label>
-    <button class="go" data-act="gen">自動作成</button>
+    <span class="sp"></span>
     <button data-act="undo" id="undoBtn">元に戻す</button>
+    <button class="go" data-act="gen">自動作成</button>
   </div>
 </header>
-<div class="legend band" id="legend"></div>
-<nav class="tabs band" role="tablist">
+<div class="legend" id="legend"></div>
+<nav class="tabs" role="tablist">
   <button data-tab="sched" aria-selected="true">シフト表</button>
   <button data-tab="wish" aria-selected="false">希望・有給</button>
   <button data-tab="mem" aria-selected="false">メンバー</button>
   <button data-tab="set" aria-selected="false">設定</button>
 </nav>
-<main class="band" id="main"></main>
+<main id="main"></main>
+</div></div>
 <div id="pop" class="pop" hidden></div>
 <div id="toast" class="toast" hidden></div>
 
@@ -377,45 +398,62 @@ function render(){
 }
 function renderLegend(){
   const sh=S.settings.shifts;
-  const lg=(c,k,label,x)=>`<span><b style="background:var(--${c})${c==='E'?';color:var(--Eink)':''}">${label}</b>${KIND[k]==='平日'?'':'土祝 '}${esc(x.s)}–${esc(x.e)} 実働${fmtH(shH(x))}h</span>`;
-  $('legend').innerHTML=[lg('E','wd','早',sh.wd.E),lg('M','wd','中',sh.wd.M),lg('L','wd','遅13',sh.wd.LA),lg('LB','wd','遅14',sh.wd.LB),lg('M','we','中',sh.we.M),lg('L','we','遅',sh.we.L)].join('')+`<span><b style="background:var(--PL)">有給</b>${fmtH(S.settings.plHours)}h換算</span><span>日曜定休</span>`;
+  const lg=(c,label,pre,x)=>`<span><b class="p p-${c}" style="min-width:3em;height:24px">${label}</b>${pre}${esc(x.s)}–${esc(x.e)}・${fmtH(shH(x))}h</span>`;
+  $('legend').innerHTML=[lg('E','早','',sh.wd.E),lg('M','中','平日 ',sh.wd.M),lg('LA','遅13','',sh.wd.LA),lg('LB','遅14','',sh.wd.LB),lg('M','中','土祝 ',sh.we.M),lg('L','遅','土祝 ',sh.we.L)].join('')+`<span><b class="p p-PL" style="min-width:3em;height:24px">有給</b>${fmtH(S.settings.plHours)}h換算</span>`;
 }
-function dayHead(D){return D.map(d=>`<th class="dh k-${d.kind} w${d.wd}" data-act="day" data-d="${d.iso}" title="${esc(d.hol||KIND[d.kind])}（押すと平日/土祝/定休を切替）"><b>${d.d}</b><i>${WD[d.wd]}</i>${d.ov?'<s>変更</s>':d.hol?'<s>祝</s>':''}</th>`).join('');}
+function dayCell(d){return `<td class="dc" data-act="day" data-d="${d.iso}" title="${esc(d.hol||KIND[d.kind])}（押すと平日/土祝/定休を切替）"><b>${d.d}</b><i>${WD[d.wd]}</i>${d.ov?'<s>変更</s>':d.hol?`<s>${esc(d.hol)}</s>`:''}</td>`;}
+function rowCls(d){return `w${d.wd} k-${d.kind}${d.hol?' hol':''}${d.kind==='closed'?' closed':''}`;}
+const short3=n=>{const a=[...String(n)];return a.length>4?a.slice(0,4).join(''):n;};
 function viewSched(){
   const M=mon(ym),D=days(ym),st=S.settings,ss=stats(ym,D);
-  const sample=S.sample?`<p class="note">サンプルのメンバーと希望が入っています。<button data-act="clearSample">サンプルを消して始める</button></p>`:'';
+  const sample=S.sample?`<p class="note">サンプルのメンバーと希望が入っています。 <button data-act="clearSample">サンプルを消して始める</button></p>`:'';
   if(!ss.length)return sample+`<p>メンバーがいません。「メンバー」タブで追加してください。</p>`;
   const warn=[];
   if(M.sched){
     D.forEach(d=>{if(d.kind==='closed')return;const r=st.req[d.kind],cnt={E:0,M:0,L:0};ss.forEach(x=>{const c=CAT(cellCode(M,x.m,d));if(c)cnt[c]++;});
-      const lack=['E','M','L'].filter(c=>cnt[c]<r[c]).map(c=>NAME[c]);if(lack.length)warn.push(`${d.d}日(${WD[d.wd]}) ${lack.join('・')}が不足`);});
+      const lack=['E','M','L'].filter(c=>cnt[c]<r[c]).map(c=>NAME[c]);if(lack.length)warn.push(`${d.d}日(${WD[d.wd]}) ${lack.join('・')}が足りません`);});
     ss.forEach(x=>{const dv=x.total-x.tgtAll;if(Math.abs(dv)>=2)warn.push(`${esc(x.m.name)}さん 目標との差 ${dv>0?'+':''}${fmtH(dv)}h`);
       let run=0;D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c)){run++;if(run===st.maxStreak+1)warn.push(`${esc(x.m.name)}さん ${d.d}日で${run}連勤`);}else run=0;});
-      Object.entries(M.wishes[x.m.id]||{}).forEach(([iso,w])=>{if((w==='E'||w==='L')){const d=D.find(z=>z.iso===iso);if(d&&CAT(cellCode(M,x.m,d))!==w)warn.push(`${esc(x.m.name)}さん ${d.d}日の${NAME[w]}希望が未反映`);}});});
+      Object.entries(M.wishes[x.m.id]||{}).forEach(([iso,w])=>{const d=D.find(z=>z.iso===iso);if(!d)return;const c=cellCode(M,x.m,d);
+        if((w==='E'||w==='L')&&CAT(c)!==w)warn.push(`${esc(x.m.name)}さん ${d.d}日の${NAME[w]}希望が入っていません`);
+        if(w==='OFF'&&c!=='WOFF')warn.push(`${esc(x.m.name)}さん ${d.d}日の休み希望が入っていません`);});});
   }
-  const rows=ss.map(x=>{
-    const w=M.wishes[x.m.id]||{};
-    const cells=D.map(d=>{const c=M.sched?cellCode(M,x.m,d):(d.kind==='closed'?'C':act(x.m,d.iso)?(w[d.iso]==='PL'?'PL':''):'X');const ws=w[d.iso];
-      const mark=(ws==='E'||ws==='L')?(CAT(c)===ws?'<u>希</u>':''):'';const miss=M.sched&&(((ws==='E'||ws==='L')&&CAT(c)!==ws)||(ws==='OFF'&&c!=='WOFF'))?' miss':'';
-      return `<td class="c c-${c||'N'}${miss}" ${c==='C'||c==='X'?'':`data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}>${SHORT[c]??''}${mark}</td>`;}).join('');
-    const dv=x.total-x.tgtAll;const cls=Math.abs(dv)<1?'good':Math.abs(dv)>=2?'bad':'';
-    return `<tr><td class="nm" title="${esc(x.m.name)}">${esc(x.m.name)}</td>${cells}<td class="st">${fmtH(x.h)}</td><td class="st">${x.plN||''}</td><td class="st">${fmtH(x.total)}</td><td class="st">${fmtH(x.tgtAll)}</td><td class="st ${cls}">${dv>0?'+':''}${fmtH(dv)}</td><td class="st">${x.off}</td></tr>`;}).join('');
-  const foot=['E','M','L'].map(cat=>`<tr><td class="nm">${NAME[cat]} 人数</td>${D.map(d=>{if(d.kind==='closed')return '<td></td>';let n=0;ss.forEach(x=>{if(CAT(cellCode(M,x.m,d))===cat)n++;});const short=M.sched&&n<st.req[d.kind][cat];return `<td class="${short?'short':''}">${M.sched?n:''}</td>`;}).join('')}<td colspan="6"></td></tr>`).join('');
-  const open=D.filter(d=>d.kind!=='closed').length,hol=D.filter(d=>d.hol&&d.kind!=='closed').map(d=>`${d.d}日${d.hol}`);
-  return `${sample}<div class="row"><span class="note" style="margin:0">営業日 ${open}日 · 日曜 ${sundays(ym)}日 + 休み ${M.offDays}日${hol.length?' · 土祝パターン: '+esc(hol.join('、')):''}</span><button data-act="copy">表をコピー（Excel・スプレッドシート用）</button></div>
-  ${M.sched?(warn.length?`<div class="warn"><b>確認してください</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望はすべて条件内です</p>'):'<p class="note">まだ作成していません。希望・有給を入れてから「自動作成」を押してください。</p>'}
-  <div class="scroll"><table class="grid"><thead><tr><th class="nm">名前</th>${dayHead(D)}<th class="st">実働</th><th class="st">有給</th><th class="st">合計</th><th class="st">目標</th><th class="st">差</th><th class="st">休</th></tr></thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>
-  <p class="note" style="margin-top:10px">合計＝実働＋有給×${fmtH(st.plHours)}h。「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。赤枠は希望と違う日。</p>`;
+  const cards=ss.map(x=>{const dv=x.total-x.tgtAll;const cls=Math.abs(dv)<1?'good':Math.abs(dv)>=2?'bad':'';const pct=x.tgtAll?Math.min(100,x.total/x.tgtAll*100):0;
+    return `<div class="sc"><b title="${esc(x.m.name)}">${esc(x.m.name)}</b><div class="big">${fmtH(x.total)}<small> / ${fmtH(x.tgtAll)}h</small></div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt"><span class="dv ${cls}">${Math.abs(dv)<0.05?'±0':(dv>0?'+':'')+fmtH(dv)}h</span><span>休み${x.off}日</span>${x.plN?`<span>有給${x.plN}</span>`:''}</div></div>`;}).join('');
+  const many=ss.length>8;
+  const head=`<tr><th class="dcol">日付</th>${ss.map(x=>`<th title="${esc(x.m.name)}">${esc(short3(x.m.name))}</th>`).join('')}<th class="ccol">人数</th></tr>`;
+  const body=D.map(d=>{
+    if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length}">定休日</td><td class="cnt"></td></tr>`;
+    const cnt={E:0,M:0,L:0};
+    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(act(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=w[d.iso];
+      if(CAT(c))cnt[CAT(c)]++;
+      const mark=(ws==='E'||ws==='L')&&CAT(c)===ws?'<u>希</u>':'';const miss=M.sched&&(((ws==='E'||ws==='L')&&CAT(c)!==ws)||(ws==='OFF'&&c!=='WOFF'))?' miss':'';
+      return `<td class="c"${c==='X'?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${c||'N'}${miss}">${c?(SHORT[c]??''):'・'}${mark}</span></td>`;}).join('');
+    const r=st.req[d.kind];
+    const ct=M.sched?['E','M','L'].map(k=>`<span class="${k}${cnt[k]<r[k]?' short':''}" title="${NAME[k]}">${cnt[k]}</span>`).join(''):'';
+    return `<tr class="${rowCls(d)}">${dayCell(d)}${cells}<td class="cnt">${ct}</td></tr>`;}).join('');
+  const open=D.filter(d=>d.kind!=='closed').length,hol=D.filter(d=>d.hol&&d.kind!=='closed').map(d=>`${d.d}日 ${d.hol}`);
+  return `${sample}<div class="sum">${cards}</div>
+  ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">まだ作成していません。希望・有給を入れてから「自動作成」を押してください。</p>'}
+  <div class="row"><span class="note" style="margin:0">営業日${open}日・日曜${sundays(ym)}日＋休み${M.offDays}日${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span><button data-act="copy">表をコピー</button></div>
+  <div class="planner${many?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+  <p class="note" style="margin-top:10px">ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日です。日付を押すと平日／土祝／定休日を切り替えられます。</p>`;
 }
 function viewWish(){
   const M=mon(ym),D=days(ym),st=S.settings,ms=S.members.filter(m=>D.some(d=>act(m,d.iso)));
   if(!ms.length)return `<p>メンバーがいません。「メンバー」タブで追加してください。</p>`;
-  const rows=ms.map(m=>{const w=M.wishes[m.id]||{};const v=Object.values(w);const off=v.filter(x=>x==='OFF').length,sh=v.filter(x=>x==='E'||x==='L').length,pl=v.filter(x=>x==='PL').length;
-    const cells=D.map(d=>{if(d.kind==='closed')return '<td class="c c-C">－</td>';if(!act(m,d.iso))return '<td class="c c-X"></td>';const c=w[d.iso]||'';return `<td class="c w-${c}" data-act="wcell" data-m="${m.id}" data-d="${d.iso}">${WSHORT[c]||''}</td>`;}).join('');
-    return `<tr><td class="nm">${esc(m.name)}</td>${cells}<td class="st ${off>st.offWish?'bad':''}">${off}/${st.offWish}</td><td class="st ${sh>st.shiftWish?'bad':''}">${sh}/${st.shiftWish}</td><td class="st">${pl}</td></tr>`;}).join('');
-  return `<p class="note">日付のマスを押して選びます。休み希望は1人${st.offWish}日まで（他の人と同じ日は不可）、早番・遅番希望は合わせて${st.shiftWish}つまで、有給は制限なし。</p>
-  <div class="scroll"><table class="grid"><thead><tr><th class="nm">名前</th>${dayHead(D)}<th class="st">休希望</th><th class="st">番希望</th><th class="st">有給</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="note" style="margin-top:10px">希望を変えたら「自動作成」でシフト表を作り直してください（手で直した分は上書きされます。「元に戻す」で1回前に戻せます）。</p>`;
+  const cnt=m=>{const v=Object.values(M.wishes[m.id]||{});return {off:v.filter(x=>x==='OFF').length,sh:v.filter(x=>x==='E'||x==='L').length,pl:v.filter(x=>x==='PL').length};};
+  const cards=ms.map(m=>{const c=cnt(m);return `<div class="sc"><b>${esc(m.name)}</b><div class="mt" style="margin-top:6px"><span class="dv ${c.off>=st.offWish?'good':''}">休み希望 ${c.off}/${st.offWish}</span><span class="dv ${c.sh>=st.shiftWish?'good':''}">番希望 ${c.sh}/${st.shiftWish}</span>${c.pl?`<span class="dv">有給 ${c.pl}</span>`:''}</div></div>`;}).join('');
+  const head=`<tr><th class="dcol">日付</th>${ms.map(m=>`<th title="${esc(m.name)}">${esc(short3(m.name))}</th>`).join('')}</tr>`;
+  const P={OFF:'WOFF',E:'E',L:'LA',PL:'PL'};
+  const body=D.map(d=>{
+    if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ms.length}">定休日</td></tr>`;
+    return `<tr class="${rowCls(d)}">${dayCell(d)}${ms.map(m=>{if(!act(m,d.iso))return '<td><span class="p p-X"></span></td>';const c=(M.wishes[m.id]||{})[d.iso]||'';
+      return `<td class="c" data-act="wcell" data-m="${m.id}" data-d="${d.iso}"><span class="p p-${c?P[c]:'N'}">${c?WSHORT[c]:'＋'}</span></td>`;}).join('')}</tr>`;}).join('');
+  return `<p class="note">マスを押して選びます。休み希望は1人${st.offWish}日まで（ほかの人と同じ日は不可）、早番・遅番希望は合わせて${st.shiftWish}つまで、有給は制限なし。</p>
+  <div class="sum">${cards}</div>
+  <div class="planner${ms.length>8?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+  <p class="note" style="margin-top:10px">希望を変えたら「自動作成」で作り直してください（手で直した分は上書きされます。「元に戻す」で1回前に戻せます）。</p>`;
 }
 function chipsHtml(m){
   const p=m.pref||parseNote(m.note);
@@ -466,7 +504,7 @@ function cellMenu(el,mid,iso){
   const setCode=c=>{M.sched=M.sched||{};M.sched[mid]=M.sched[mid]||{};const w=(M.wishes[mid]=M.wishes[mid]||{});
     if(c==='PL')w[iso]='PL';else if(w[iso]==='PL')delete w[iso];
     M.sched[mid][iso]=c;save();render();};
-  const col={E:'var(--E)',M:'var(--M)',LA:'var(--L)',LB:'var(--LB)',L:'var(--L)'};
+  const col={E:'var(--E)',M:'var(--M)',LA:'var(--LA)',LB:'var(--LB)',L:'var(--LA)'};
   const items=CODES[d.kind].map(c=>{const x=st.shifts[d.kind][c];return {t:NAME[c],note:`${x.s}–${x.e}`,col:col[c],fn:()=>setCode(c)};});
   items.push({t:M.wishes[mid]?.[iso]==='OFF'?'休み（希望休）':'休み',col:'var(--off)',fn:()=>setCode('OFF')},{t:'有給',note:`${fmtH(st.plHours)}h`,col:'var(--PL)',fn:()=>setCode('PL')});
   openPop(el,`${m.name}さん ${d.d}日(${WD[d.wd]}) ${KIND[d.kind]}`,items);
@@ -483,7 +521,7 @@ function wishMenu(el,mid,iso){
   openPop(el,`${m.name}さん ${d.d}日(${WD[d.wd]})`,[
     {t:'休み希望',col:'var(--off)',dis:!!offDis,note:offDis||`残り${st.offWish-offN}`,fn:()=>set('OFF')},
     {t:'早番希望',col:'var(--E)',dis:!!shDis,note:shDis||`残り${st.shiftWish-shN}`,fn:()=>set('E')},
-    {t:'遅番希望',col:'var(--L)',dis:!!shDis,note:shDis||`残り${st.shiftWish-shN}`,fn:()=>set('L')},
+    {t:'遅番希望',col:'var(--LA)',dis:!!shDis,note:shDis||`残り${st.shiftWish-shN}`,fn:()=>set('L')},
     {t:'有給',col:'var(--PL)',fn:()=>set('PL')},
     {t:'なし（消す）',dis:!cur,fn:()=>set('')}]);
 }
@@ -551,7 +589,7 @@ document.addEventListener('input',e=>{
 function rerenderKeep(){const sc=scrollY;render();$('tgt').focus();scrollTo(0,sc);}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop();});
 addEventListener('scroll',()=>{if(!pop.hidden)closePop();},{passive:true});
-document.querySelector('.scroll')?.addEventListener('scroll',closePop);
+
 
 function start(data){
   S=(data&&data.members)?data:(load()||sample());

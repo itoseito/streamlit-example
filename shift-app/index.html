@@ -467,7 +467,7 @@ function viewSched(){
       const lack=['E','M','L'].filter(c=>cnt[c]<r[c]).map(c=>`${NAME[c]}${r[c]-cnt[c]}人`);if(lack.length)warn.unshift(`${d.d}日(${WD[d.wd]}) ヘルプが必要：${lack.join('・')}（ヘルプ列で入れるか、3人回しにしてください）`);['E','M'].forEach(c=>{if(cnt[c]>r[c])warn.push(`${d.d}日(${WD[d.wd]}) ${NAME[c]}が${cnt[c]}人います（${r[c]}人だけにしてください）`);});});
     ss.forEach(x=>{const dv=x.total-x.tgtAll;if(Math.abs(dv)>=0.05)warn.push(`${esc(x.m.name)}さん 目標との差 ${dv>0?'+':''}${fmtH(dv)}h`);
       let run=0;D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c)){run++;if(run===st.maxStreak+1)warn.push(`${esc(x.m.name)}さん ${d.d}日で${run}連勤`);}else run=0;});
-      Object.entries(M.wishes[x.m.id]||{}).forEach(([iso,w])=>{const d=D.find(z=>z.iso===iso);if(!d)return;const c=cellCode(M,x.m,d);
+      Object.entries(M.wishes[x.m.id]||{}).forEach(([iso,w])=>{const d=D.find(z=>z.iso===iso);if(!d||!inWork(x.m,iso)||d.kind==='closed')return;const c=cellCode(M,x.m,d);
         if((w==='E'||w==='L')&&CAT(c)!==w)warn.push(`${esc(x.m.name)}さん ${d.d}日の${NAME[w]}希望が入っていません`);
         if(w==='OFF'&&c!=='WOFF')warn.push(`${esc(x.m.name)}さん ${d.d}日の休み希望が入っていません`);});});
   }
@@ -481,7 +481,7 @@ function viewSched(){
   const body=D.map(d=>{
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length+(anyHelp?1:0)}">${d.nk?'休業日（公休に含まない）':'定休日'}</td><td class="cnt"></td></tr>`;
     const hcode=helpOf(M,d.iso);const cnt={E:0,M:0,L:0};if(CAT(hcode))cnt[CAT(hcode)]++;
-    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(inRet(x.m,d.iso)?'PL':inWork(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=w[d.iso];
+    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(inRet(x.m,d.iso)?'PL':inWork(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=inWork(x.m,d.iso)?w[d.iso]:undefined;
       if(CAT(c))cnt[CAT(c)]++;
       const mark=(ws==='E'||ws==='L')&&CAT(c)===ws?'<u>希</u>':'';const miss=M.sched&&(((ws==='E'||ws==='L')&&CAT(c)!==ws)||(ws==='OFF'&&c!=='WOFF'))?' miss':'';
       return `<td class="c"${c==='X'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${c||'N'}${miss}">${inRet(x.m,d.iso)?'有給消化':c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
@@ -499,7 +499,7 @@ function viewSched(){
 function viewWish(){
   const M=mon(ym),D=days(ym),st=S.settings,ms=S.members.filter(m=>D.some(d=>act(m,d.iso)));
   if(!ms.length)return `<p>メンバーがいません。「メンバー」タブで追加してください。</p>`;
-  const cnt=m=>{const v=Object.values(M.wishes[m.id]||{});return {off:v.filter(x=>x==='OFF').length,sh:v.filter(x=>x==='E'||x==='L').length,pl:v.filter(x=>x==='PL').length};};
+  const cnt=m=>{const v=Object.entries(M.wishes[m.id]||{}).filter(([iso])=>iso.startsWith(ym)&&inWork(m,iso)).map(([,x])=>x);return {off:v.filter(x=>x==='OFF').length,sh:v.filter(x=>x==='E'||x==='L').length,pl:v.filter(x=>x==='PL').length};};
   const cards=ms.map(m=>{const c=cnt(m);return `<div class="sc"><b>${esc(m.name)}</b><div class="mt" style="margin-top:6px"><span class="dv ${c.off>=st.offWish?'good':''}">休み希望 ${c.off}/${st.offWish}</span><span class="dv ${c.sh>=st.shiftWish?'good':''}">番希望 ${c.sh}/${st.shiftWish}</span>${c.pl?`<span class="dv">有給 ${c.pl}</span>`:''}</div></div>`;}).join('');
   const head=`<tr><th class="dcol">日付</th>${ms.map(m=>`<th title="${esc(m.name)}">${esc(short3(m.name))}</th>`).join('')}</tr>`;
   const P={OFF:'WOFF',E:'E',L:'LA',PL:'PL'};
@@ -595,7 +595,7 @@ function helpMenu(el,iso){
 }
 function wishMenu(el,mid,iso){
   const M=mon(ym),d=days(ym).find(z=>z.iso===iso),m=S.members.find(z=>z.id===mid),st=S.settings;
-  const w=M.wishes[mid]||{},cur=w[iso]||'';const v=Object.entries(w).filter(([k])=>k.startsWith(ym)&&k!==iso).map(([,x])=>x);
+  const w=M.wishes[mid]||{},cur=w[iso]||'';const v=Object.entries(w).filter(([k])=>k.startsWith(ym)&&k!==iso&&inWork(m,k)).map(([,x])=>x);
   const offN=v.filter(x=>x==='OFF').length,shN=v.filter(x=>x==='E'||x==='L').length;
   const other=S.members.find(o=>o.id!==mid&&M.wishes[o.id]?.[iso]==='OFF');
   const set=c=>{const ww=(M.wishes[mid]=M.wishes[mid]||{});if(c)ww[iso]=c;else delete ww[iso];

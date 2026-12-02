@@ -307,8 +307,8 @@ function trial(D,info,st){
     const cs=(k,cat)=>{const p=info[k].pref;let s=0;if(p.shift===cat)s+=3;if(p.avoid===cat)s-=4;const na=needAvg(k);
       if(cat==='M'&&kind==='wd')s+=(na-8)*3;if(cat==='L'&&kind==='wd')s+=(8-na)*1.5;
       if(cat==='E'&&i>0&&CAT(g[k][i-1])==='L')s-=3;return s+Math.random()*1.5;};
-    for(const cat of ['M','E','L'])while(cnt[cat]<req[cat]&&R.length){let bj=0,bs=-1e9;R.forEach((k,j)=>{const s=cs(k,cat);if(s>bs){bs=s;bj=j;}});catOf[R.splice(bj,1)[0]]=cat;cnt[cat]++;}
-    for(const k of R){let bc='E',bs=-1e9;for(const cat of ['E','M','L']){const s=cs(k,cat)-1.5*(cnt[cat]-req[cat]);if(s>bs){bs=s;bc=cat;}}catOf[k]=bc;cnt[bc]++;}
+    for(const cat of ['L','M','E'])while(cnt[cat]<req[cat]&&R.length){let bj=0,bs=-1e9;R.forEach((k,j)=>{const s=cs(k,cat);if(s>bs){bs=s;bj=j;}});catOf[R.splice(bj,1)[0]]=cat;cnt[cat]++;}
+    for(const k of R){let bc='E',bs=-1e9;for(const cat of ['E','M']){const s=cs(k,cat)-1.5*(cnt[cat]-req[cat]);if(s>bs){bs=s;bc=cat;}}catOf[k]=bc;cnt[bc]++;}
     for(const k of W){const cat=catOf[k];const c=cat==='L'?(needAvg(k)<7.6?'LB':(kind==='wd'?'LA':'L')):cat;g[k][i]=c;hours[k]+=hrs(kind,c);left[k]--;}
   }
   const mcost=k=>{
@@ -328,7 +328,7 @@ function trial(D,info,st){
         const cur=g[k][i];
         for(const alt of CODES[d.kind]){
           if(alt===cur)continue;const cc=CAT(cur),ca=CAT(alt);
-          if(cc!==ca&&(fixedCat(k,i)||cnt[cc]<=req[cc]))continue;
+          if(cc!==ca&&(fixedCat(k,i)||cnt[cc]<=req[cc]||(ca==='L'&&cnt.L>=req.L)))continue;
           g[k][i]=alt;const nc=mcost(k);
           if(nc<cost[k]-1e-9){cost[k]=nc;cnt[cc]--;cnt[ca]++;imp=true;break;}
           g[k][i]=cur;
@@ -344,7 +344,7 @@ function trial(D,info,st){
     if(!imp)break;
   }
   let short=0;
-  D.forEach((d,i)=>{if(d.kind==='closed')return;const req=reqOf(d),cnt={E:0,M:0,L:0};g.forEach(row=>{const c=CAT(row[i]);if(c)cnt[c]++;});for(const c of ['E','M','L'])short+=Math.max(0,req[c]-cnt[c]);});
+  D.forEach((d,i)=>{if(d.kind==='closed')return;const req=reqOf(d),cnt={E:0,M:0,L:0};g.forEach(row=>{const c=CAT(row[i]);if(c)cnt[c]++;});for(const c of ['E','M','L'])short+=Math.max(0,req[c]-cnt[c])*(c==='L'?10:1);short+=Math.max(0,cnt.L-req.L)*10;});
   return {g,cost:short*1000+cost.reduce((a,b)=>a+b,0)};
 }
 function memberInfo(v,D){
@@ -427,7 +427,7 @@ function viewSched(){
      else if(need<low-0.05)warn.push(`この月の枠では目標を超えてしまいます（必要${fmtH(need)}h／最小${fmtH(low)}h）`);}}
   if(M.sched){
     D.forEach(d=>{if(d.kind==='closed')return;const r=st.req[d.kind],cnt={E:0,M:0,L:0};ss.forEach(x=>{const c=CAT(cellCode(M,x.m,d));if(c)cnt[c]++;});
-      const lack=['E','M','L'].filter(c=>cnt[c]<r[c]).map(c=>NAME[c]);if(lack.length)warn.push(`${d.d}日(${WD[d.wd]}) ${lack.join('・')}が足りません`);});
+      if(cnt.L!==r.L)warn.unshift(`${d.d}日(${WD[d.wd]}) 遅番が${cnt.L}人です（${r.L}人ちょうど必要）`);const lack=['E','M'].filter(c=>cnt[c]<r[c]).map(c=>NAME[c]);if(lack.length)warn.push(`${d.d}日(${WD[d.wd]}) ${lack.join('・')}が足りません`);});
     ss.forEach(x=>{const dv=x.total-x.tgtAll;if(Math.abs(dv)>=2)warn.push(`${esc(x.m.name)}さん 目標との差 ${dv>0?'+':''}${fmtH(dv)}h`);
       let run=0;D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c)){run++;if(run===st.maxStreak+1)warn.push(`${esc(x.m.name)}さん ${d.d}日で${run}連勤`);}else run=0;});
       Object.entries(M.wishes[x.m.id]||{}).forEach(([iso,w])=>{const d=D.find(z=>z.iso===iso);if(!d)return;const c=cellCode(M,x.m,d);
@@ -446,7 +446,7 @@ function viewSched(){
       const mark=(ws==='E'||ws==='L')&&CAT(c)===ws?'<u>希</u>':'';const miss=M.sched&&(((ws==='E'||ws==='L')&&CAT(c)!==ws)||(ws==='OFF'&&c!=='WOFF'))?' miss':'';
       return `<td class="c"${c==='X'?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${c||'N'}${miss}">${c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
     const r=st.req[d.kind];
-    const ct=M.sched?['E','M','L'].map(k=>`<span class="${k}${cnt[k]<r[k]?' short':''}" title="${NAME[k]}">${cnt[k]}</span>`).join(''):'';
+    const ct=M.sched?['E','M','L'].map(k=>`<span class="${k}${cnt[k]<r[k]||(k==='L'&&cnt.L!==r.L)?' short':''}" title="${NAME[k]}">${cnt[k]}</span>`).join(''):'';
     return `<tr class="${rowCls(d)}">${dayCell(d)}${cells}<td class="cnt">${ct}</td></tr>`;}).join('');
   const open=D.filter(d=>d.kind!=='closed').length,hol=D.filter(d=>d.hol&&d.kind!=='closed').map(d=>`${d.d}日 ${d.hol}`);
   return `${sample}<div class="sum">${cards}</div>
@@ -495,7 +495,7 @@ function viewSet(){
   return `<div class="set">
   <section><h3>シフトの時間</h3><div class="scroll" style="border:0"><table><thead><tr><th></th><th>番</th><th>開始</th><th>終了</th><th>休憩</th><th>実働</th></tr></thead><tbody>${CODES.wd.map(c=>srow('wd',c)).join('')}${CODES.we.map(c=>srow('we',c)).join('')}</tbody></table></div>
   <p class="note">土祝の中番・遅番の休憩は1時間で仮置きしています。違う場合は直してください。月の時間合わせは遅番の開始時刻（平日13時/14時、土祝11時/12時）で行います。早番・中番の時間は変えません。</p></section>
-  <section><h3>1日に最低限必要な人数</h3><div class="scroll" style="border:0"><table><thead><tr><th></th><th>早番</th><th>中番</th><th>遅番</th></tr></thead><tbody>${rq('wd')}${rq('we')}</tbody></table></div><p class="note">余った人は時間の調整に合わせて自動で振り分けます。</p></section>
+  <section><h3>1日に必要な人数</h3><p class="note">遅番は「ちょうどこの人数」を絶対ルールとして守ります。早番・中番は最低人数です。</p><div class="scroll" style="border:0"><table><thead><tr><th></th><th>早番</th><th>中番</th><th>遅番</th></tr></thead><tbody>${rq('wd')}${rq('we')}</tbody></table></div><p class="note">余った人は時間の調整に合わせて自動で振り分けます。</p></section>
   <section><h3>ルール</h3><div class="row">${num('offWish','休み希望','日まで')}${num('shiftWish','早番・遅番希望 合計','つまで')}${num('plHours','有給1日','時間換算',0.5)}${num('maxStreak','連勤の上限','日')}${num('trials','作成の試行回数','回',10)}</div></section>
   <section><h3>バックアップ</h3><p class="note">データはこのブラウザの中だけに保存されます。別の端末に移すときや念のための控えに使ってください。</p>
    <div class="row"><button data-act="export">データを書き出す</button><button data-act="copyJson">書き出した内容をコピー</button><label class="f">ファイルから読み込む <input type="file" accept=".json,application/json" id="impFile"></label></div>
@@ -534,10 +534,11 @@ function wishMenu(el,mid,iso){
     if(M.sched?.[mid]&&(c==='PL'||cur==='PL'))delete M.sched[mid][iso];save();render();};
   const offDis=offN>=st.offWish?`${st.offWish}日まで`:other?`${other.name}さんが希望済み`:'';
   const shDis=shN>=st.shiftWish?`合計${st.shiftWish}つまで`:'';
+  const lateN=S.members.filter(o=>o.id!==mid&&M.wishes[o.id]?.[iso]==='L').length;const lDis=shDis||(lateN>=st.req[d.kind].L?`この日は遅番${st.req[d.kind].L}人まで`:'');
   openPop(el,`${m.name}さん ${d.d}日(${WD[d.wd]})`,[
     {t:'休み希望',col:'var(--off)',dis:!!offDis,note:offDis||`残り${st.offWish-offN}`,fn:()=>set('OFF')},
     {t:'早番希望',col:'var(--E)',dis:!!shDis,note:shDis||`残り${st.shiftWish-shN}`,fn:()=>set('E')},
-    {t:'遅番希望',col:'var(--LA)',dis:!!shDis,note:shDis||`残り${st.shiftWish-shN}`,fn:()=>set('L')},
+    {t:'遅番希望',col:'var(--LA)',dis:!!lDis,note:lDis||`残り${st.shiftWish-shN}`,fn:()=>set('L')},
     {t:'有給',col:'var(--PL)',fn:()=>set('PL')},
     {t:'なし（消す）',dis:!cur,fn:()=>set('')}]);
 }

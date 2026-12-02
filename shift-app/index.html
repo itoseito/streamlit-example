@@ -134,7 +134,7 @@ td.cnt .short{background:var(--sun);color:#fff}
   </div>
   <div class="ctl">
     <label class="f">目標実働 <input id="tgt" type="number" min="0" step="0.5"> h</label>
-    <label class="f">休日数（日曜含む） <input id="offd" type="number" min="0" max="31"> 日</label><span class="note" id="offInfo" style="margin:0"></span>
+    <label class="f">公休（日曜含む） <input id="offd" type="number" min="0" max="31"> 日</label><span class="note" id="offInfo" style="margin:0"></span>
     <span class="sp"></span>
     <button data-act="undo" id="undoBtn">元に戻す</button>
     <button class="go" data-act="gen">自動作成</button>
@@ -176,7 +176,8 @@ const shortOf=(k,c)=>CAT(c)==='L'?'遅'+lateH(k,c):(SHORT[c]??'');
 const nameOf=(k,c)=>CAT(c)==='L'?`遅番(${lateH(k,c)}時)`:NAME[c];
 const SHORT={E:'早',M:'中',LA:'遅13',LB:'遅14',L:'遅',OFF:'休',WOFF:'希休',PL:'有給',X:'',C:'－'};
 const WSHORT={OFF:'休希',E:'早希',L:'遅希',PL:'有給'};
-const KIND={wd:'平日',we:'土曜・祝日',closed:'定休日'};
+const KIND={wd:'平日',we:'土曜・祝日',closed:'定休日',closedX:'休業日（公休に含まない）'};
+const autoSt=(iso,wd,hol)=>/-12-(29|30|31)$/.test(iso)?'closedX':wd===0?'closed':(wd===6||hol)?'we':'wd';
 const CAT=c=>c==='E'?'E':c==='M'?'M':(c==='LA'||c==='LB'||c==='L')?'L':null;
 const toMin=t=>{const [h,m]=String(t).split(':').map(Number);return (h||0)*60+(m||0);};
 const shH=x=>x?Math.max(0,(toMin(x.e)-toMin(x.s)-(+x.b||0))/60):0;
@@ -216,11 +217,11 @@ function days(v){
   const [y,m]=ymParts(v);const n=new Date(y,m,0).getDate();const H=holidays(y);const M=mon(v);
   return Array.from({length:n},(_,i)=>{
     const iso=isoOf(y,m,i+1);const wd=new Date(y,m-1,i+1).getDay();const hol=H.get(iso)||'';
-    let kind=wd===0?'closed':(wd===6||hol)?'we':'wd';const ov=M.over[iso];if(ov)kind=ov;
-    return {i,iso,d:i+1,wd,hol,kind,ov:!!ov};
+    const ov=M.over[iso];const st=ov||autoSt(iso,wd,hol);const kind=st==='closedX'?'closed':st;
+    return {i,iso,d:i+1,wd,hol,kind,st,nk:st==='closedX',ov:!!ov};
   });
 }
-const closedN=v=>days(v).filter(d=>d.kind==='closed').length;
+const closedN=v=>days(v).filter(d=>d.kind==='closed'&&!d.nk).length;
 const extraOff=v=>Math.max(0,mon(v).offTotal-closedN(v));
 function offInfo(){const c=closedN(ym),t=mon(ym).offTotal,D=days(ym),ms=S.members.filter(m=>D.some(d=>act(m,d.iso)));
   let spare=0;D.forEach(d=>{if(d.kind==='closed')return;const r=S.settings.req[d.kind];spare+=ms.filter(m=>act(m,d.iso)).length-(r.E+r.M+r.L);});
@@ -316,7 +317,7 @@ function trial(D,info,st){
     for(let i=0;i<n;i++){const code=g[k][i],d=D[i],cat=CAT(code);
       if(cat){h+=hrs(d.kind,code);run++;if(d.kind==='we'&&code==='LB')c+=0.3;if(run>st.maxStreak)c+=80;if(p.shift&&p.shift!==cat)c+=1.5;if(p.avoid===cat)c+=5;if(cat==='E'&&i>0&&CAT(g[k][i-1])==='L')c+=3;}
       else{run=0;if(code==='OFF'){c-=(p.days[d.wd]||0)*3;if(p.streak&&(rest(k,i-1)||rest(k,i+1)))c-=2;}}}
-    const dv=h-x.tgtWork;return c+dv*dv*6;};
+    const dv=h-x.tgtWork;return c+dv*dv*6+(Math.abs(dv)>0.01?40:0);};
   const cost=info.map((_,k)=>mcost(k));
   for(let pass=0;pass<8;pass++){
     let imp=false;
@@ -342,6 +343,23 @@ function trial(D,info,st){
       }
     }
     if(!imp)break;
+  }
+  const tog=k=>{let any=true;while(any){any=false;for(let i=0;i<n;i++){const c=g[k][i],d=D[i];if(CAT(c)!=='L')continue;for(const alt of CODES[d.kind]){if(alt===c||CAT(alt)!=='L')continue;g[k][i]=alt;const nc=mcost(k);if(nc<cost[k]-1e-9){cost[k]=nc;any=true;break;}g[k][i]=c;}}}};
+  const frac=k=>{let h=0;for(let i=0;i<n;i++){const c=g[k][i];if(CAT(c))h+=hrs(D[i].kind,c);}return Math.abs(((h-info[k].tgtWork)%1+1)%1-0.5)<0.01;};
+  for(let rep=0;rep<3;rep++)for(let a=0;a<K;a++){
+    if(!frac(a))continue;
+    for(let i=0;i<n;i++){const c=g[a][i],d=D[i];if((c!=='E'&&c!=='M')||fixedCat(a,i))continue;
+      let cnt=0;for(let k=0;k<K;k++)if(CAT(g[k][i])===c)cnt++;if(cnt<=st.req[d.kind][c])continue;
+      const sa=g[a].slice(),before=cost[a];g[a][i]=c==='E'?'M':'E';cost[a]=mcost(a);tog(a);
+      if(cost[a]<before-1e-9)break;g[a]=sa;cost[a]=mcost(a);}
+  }
+  for(let rep=0;rep<3;rep++)for(let a=0;a<K;a++)for(let b=a+1;b<K;b++){
+    if(!frac(a)||!frac(b))continue;
+    for(let i=0;i<n;i++){const ca=g[a][i],cb=g[b][i];if(!((ca==='E'&&cb==='M')||(ca==='M'&&cb==='E'))||fixedCat(a,i)||fixedCat(b,i))continue;
+      const sa=g[a].slice(),sb=g[b].slice(),before=cost[a]+cost[b];
+      g[a][i]=cb;g[b][i]=ca;cost[a]=mcost(a);cost[b]=mcost(b);tog(a);tog(b);
+      if(cost[a]+cost[b]<before-1e-9)break;
+      g[a]=sa;g[b]=sb;cost[a]=mcost(a);cost[b]=mcost(b);}
   }
   let short=0;
   D.forEach((d,i)=>{if(d.kind==='closed')return;const req=reqOf(d),cnt={E:0,M:0,L:0};g.forEach(row=>{const c=CAT(row[i]);if(c)cnt[c]++;});for(const c of ['E','M','L'])short+=Math.max(0,req[c]-cnt[c])*(c==='L'?10:1);short+=Math.max(0,cnt.L-req.L)*10;});
@@ -381,16 +399,17 @@ function stats(v,D){
 }
 
 /* ---------- 保存 ---------- */
+const SAMPLE_YM='2026-12';
 function sample(){
   const mk=(name,note)=>({id:uid(),name,note,pref:parseNote(note),start:'',end:'',target:''});
   const ms=[mk('佐藤','日曜の固定休に続けて、土曜か月曜も休んで2連休にしたい'),mk('鈴木','水曜休みが好き'),mk('高橋','月火休みが理想。連休が欲しい'),mk('田中','木金土のどこかで休みたい。早番が好き'),mk('渡辺','遅番が好き。早番は苦手')];
-  const s={v:1,sample:true,members:ms,settings:JSON.parse(JSON.stringify(DEF)),months:{},lastTarget:174};
-  const w=(m,obj)=>s.months['2027-01'].wishes[m.id]=obj;
-  s.months['2027-01']={target:174,offTotal:10,over:{},wishes:{},sched:null,undo:null};
-  w(ms[0],{'2027-01-16':'OFF','2027-01-25':'OFF','2027-01-08':'E'});
-  w(ms[1],{'2027-01-13':'OFF','2027-01-20':'OFF','2027-01-22':'PL'});
-  w(ms[3],{'2027-01-29':'OFF','2027-01-05':'E','2027-01-06':'E'});
-  w(ms[4],{'2027-01-15':'L','2027-01-27':'OFF'});
+  const s={v:1,sample:true,sv:2,members:ms,settings:JSON.parse(JSON.stringify(DEF)),months:{},lastTarget:160};
+  const w=(m,obj)=>s.months[SAMPLE_YM].wishes[m.id]=obj;
+  s.months[SAMPLE_YM]={target:160,offTotal:8,over:{},wishes:{},sched:null,undo:null};
+  w(ms[0],{'2026-12-12':'OFF','2026-12-14':'OFF','2026-12-04':'E'});
+  w(ms[1],{'2026-12-09':'OFF','2026-12-16':'OFF','2026-12-18':'PL'});
+  w(ms[3],{'2026-12-25':'OFF','2026-12-01':'E','2026-12-03':'E'});
+  w(ms[4],{'2026-12-11':'L','2026-12-23':'OFF'});
   return s;
 }
 function migrate(s){const st=s.settings;if(!st.shifts.we.LB)st.shifts.we.LB={...DEF.shifts.we.LB};if(!st.ver){st.req.wd.L=Math.max(st.req.wd.L,2);st.req.we.L=Math.max(st.req.we.L,2);st.ver=2;s.months&&Object.values(s.months).forEach(M=>{M.sched=null;M.undo=null;});}return s;}
@@ -428,18 +447,18 @@ function viewSched(){
   if(M.sched){
     D.forEach(d=>{if(d.kind==='closed')return;const r=st.req[d.kind],cnt={E:0,M:0,L:0};ss.forEach(x=>{const c=CAT(cellCode(M,x.m,d));if(c)cnt[c]++;});
       if(cnt.L!==r.L)warn.unshift(`${d.d}日(${WD[d.wd]}) 遅番が${cnt.L}人です（${r.L}人ちょうど必要）`);const lack=['E','M'].filter(c=>cnt[c]<r[c]).map(c=>NAME[c]);if(lack.length)warn.push(`${d.d}日(${WD[d.wd]}) ${lack.join('・')}が足りません`);});
-    ss.forEach(x=>{const dv=x.total-x.tgtAll;if(Math.abs(dv)>=2)warn.push(`${esc(x.m.name)}さん 目標との差 ${dv>0?'+':''}${fmtH(dv)}h`);
+    ss.forEach(x=>{const dv=x.total-x.tgtAll;if(Math.abs(dv)>=0.05)warn.push(`${esc(x.m.name)}さん 目標との差 ${dv>0?'+':''}${fmtH(dv)}h`);
       let run=0;D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c)){run++;if(run===st.maxStreak+1)warn.push(`${esc(x.m.name)}さん ${d.d}日で${run}連勤`);}else run=0;});
       Object.entries(M.wishes[x.m.id]||{}).forEach(([iso,w])=>{const d=D.find(z=>z.iso===iso);if(!d)return;const c=cellCode(M,x.m,d);
         if((w==='E'||w==='L')&&CAT(c)!==w)warn.push(`${esc(x.m.name)}さん ${d.d}日の${NAME[w]}希望が入っていません`);
         if(w==='OFF'&&c!=='WOFF')warn.push(`${esc(x.m.name)}さん ${d.d}日の休み希望が入っていません`);});});
   }
-  const cards=ss.map(x=>{const dv=x.total-x.tgtAll;const cls=Math.abs(dv)<1?'good':Math.abs(dv)>=2?'bad':'';const pct=x.tgtAll?Math.min(100,x.total/x.tgtAll*100):0;
+  const cards=ss.map(x=>{const dv=x.total-x.tgtAll;const cls=Math.abs(dv)<0.05?'good':'bad';const pct=x.tgtAll?Math.min(100,x.total/x.tgtAll*100):0;
     return `<div class="sc"><b title="${esc(x.m.name)}">${esc(x.m.name)}</b><div class="big">${fmtH(x.total)}<small> / ${fmtH(x.tgtAll)}h</small></div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt"><span class="dv ${cls}">${Math.abs(dv)<0.05?'±0':(dv>0?'+':'')+fmtH(dv)}h</span><span>休み${x.off+closedN(ym)}日</span>${x.plN?`<span>有給${x.plN}</span>`:''}</div></div>`;}).join('');
   const many=ss.length>8;
   const head=`<tr><th class="dcol">日付</th>${ss.map(x=>`<th title="${esc(x.m.name)}">${esc(short3(x.m.name))}</th>`).join('')}<th class="ccol">人数</th></tr>`;
   const body=D.map(d=>{
-    if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length}">定休日</td><td class="cnt"></td></tr>`;
+    if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length}">${d.nk?'休業日（公休に含まない）':'定休日'}</td><td class="cnt"></td></tr>`;
     const cnt={E:0,M:0,L:0};
     const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(act(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=w[d.iso];
       if(CAT(c))cnt[CAT(c)]++;
@@ -453,7 +472,7 @@ function viewSched(){
   ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">まだ作成していません。希望・有給を入れてから「自動作成」を押してください。</p>'}
   <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span><button data-act="copy">表をコピー</button></div>
   <div class="planner${many?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-  <p class="note" style="margin-top:10px">ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日です。日付を押すと平日／土祝／定休日を切り替えられます。</p>`;
+  <p class="note" style="margin-top:10px">ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日です。日付を押すと 平日→土祝→定休日（公休に含む）→休業日（公休に含まない）の順に切り替わります。12月29〜31日は最初から休業日です。</p>`;
 }
 function viewWish(){
   const M=mon(ym),D=days(ym),st=S.settings,ms=S.members.filter(m=>D.some(d=>act(m,d.iso)));
@@ -463,7 +482,7 @@ function viewWish(){
   const head=`<tr><th class="dcol">日付</th>${ms.map(m=>`<th title="${esc(m.name)}">${esc(short3(m.name))}</th>`).join('')}</tr>`;
   const P={OFF:'WOFF',E:'E',L:'LA',PL:'PL'};
   const body=D.map(d=>{
-    if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ms.length}">定休日</td></tr>`;
+    if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ms.length}">${d.nk?'休業日（公休に含まない）':'定休日'}</td></tr>`;
     return `<tr class="${rowCls(d)}">${dayCell(d)}${ms.map(m=>{if(!act(m,d.iso))return '<td><span class="p p-X"></span></td>';const c=(M.wishes[m.id]||{})[d.iso]||'';
       return `<td class="c" data-act="wcell" data-m="${m.id}" data-d="${d.iso}"><span class="p p-${c?P[c]:'N'}">${c?WSHORT[c]:'＋'}</span></td>`;}).join('')}</tr>`;}).join('');
   return `<p class="note">マスを押して選びます。休み希望は1人${st.offWish}日まで（ほかの人と同じ日は不可）、早番・遅番希望は合わせて${st.shiftWish}つまで、有給は制限なし。</p>
@@ -566,8 +585,8 @@ document.addEventListener('click',e=>{
     case 'undo':if(M.undo){M.sched=JSON.parse(M.undo);M.undo=null;save();render();toast('1回前に戻しました');}break;
     case 'cell':e.stopPropagation();cellMenu(t,mid,t.dataset.d);break;
     case 'wcell':e.stopPropagation();wishMenu(t,mid,t.dataset.d);break;
-    case 'day':{const d=days(ym).find(z=>z.iso===t.dataset.d);const order=['wd','we','closed'];
-      const auto=(d.wd===0?'closed':(d.wd===6||d.hol)?'we':'wd');const nx=order[(order.indexOf(d.kind)+1)%3];
+    case 'day':{const d=days(ym).find(z=>z.iso===t.dataset.d);const order=['wd','we','closed','closedX'];
+      const auto=autoSt(d.iso,d.wd,d.hol);const nx=order[(order.indexOf(d.st)+1)%4];
       if(nx===auto)delete M.over[d.iso];else M.over[d.iso]=nx;
       save();render();toast(`${d.d}日を「${KIND[M.over[d.iso]||auto]}」にしました。作り直すと反映されます`);break;}
     case 'copy':copyText(tsv(),'コピーしました。Excelやスプレッドシートに貼り付けできます');break;
@@ -610,10 +629,11 @@ addEventListener('scroll',()=>{if(!pop.hidden)closePop();},{passive:true});
 
 function start(data){
   S=(data&&data.members)?migrate(data):(load()||sample());
-  ym=S.sample?'2027-01':(()=>{const n=new Date();const d=new Date(n.getFullYear(),n.getMonth()+1,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;})();
-  if(S.lastYm)ym=S.lastYm;
+  if(S.sample&&S.sv!==2)S=sample();
+  ym=S.sample?SAMPLE_YM:(()=>{const n=new Date();const d=new Date(n.getFullYear(),n.getMonth()+1,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;})();
+  if(S.lastYm&&!S.sample)ym=S.lastYm;
   mon(ym);
-  if(S.sample&&!S.months['2027-01'].sched){render();generate();}else render();
+  if(S.sample&&!S.months[SAMPLE_YM]?.sched){render();generate();}else render();
 }
 addEventListener('pagehide',()=>{if(S){S.lastYm=ym;save();}});
 window.claude?.hot?.snapshot?.(()=>S);

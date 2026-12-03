@@ -56,6 +56,7 @@ main{padding-block:6px 56px}
 .p-LA,.p-L{background:var(--LA);color:var(--LAink)}
 .p-LB{background:var(--LB);color:var(--LBink)}
 .p-PL{background:var(--PL);color:var(--PLink)}
+.p-ROFF{background:var(--off);color:var(--offInk);font-weight:700;box-shadow:inset 0 0 0 2px var(--line)}
 .p-OFF{background:var(--off);color:var(--offInk);font-weight:500}
 .p-WOFF{background:var(--card);color:var(--sun);box-shadow:inset 0 0 0 2px var(--PL)}
 .p-H{background:transparent;color:var(--sun);box-shadow:inset 0 0 0 2px var(--sun);border-radius:10px;font-size:12px;padding:0 4px}
@@ -192,7 +193,7 @@ const lateH=(k,c)=>parseInt(S.settings.shifts[k]?.[c]?.s)||'';
 const baseC=c=>c&&c[0]==='>'?c.slice(1):c;
 const shortOf=(k,c)=>c&&c[0]==='>'?shortOf(k,baseC(c)):CAT(c)==='L'?'遅'+lateH(k,c):(SHORT[c]??'');
 const nameOf=(k,c)=>c&&c[0]==='>'?'他店へヘルプ '+nameOf(k,baseC(c)):CAT(c)==='L'?`遅番(${lateH(k,c)}時)`:NAME[c];
-const SHORT={E3:'早長',M3:'中長',E:'早',M:'中',LA:'遅13',LB:'遅14',L:'遅',OFF:'休',WOFF:'希休',PL:'有給',X:'在籍外',C:'－'};
+const SHORT={E3:'早長',M3:'中長',E:'早',M:'中',LA:'遅13',LB:'遅14',L:'遅',OFF:'休',WOFF:'希休',PL:'有給',ROFF:'公休',X:'在籍外',C:'－'};
 const WSHORT={OFF:'休希',E:'早希',L:'遅希',PL:'有給'};
 const KIND={wd:'平日',we:'土曜・祝日',closed:'定休日',closedX:'休業日（公休に含まない）'};
 const autoSt=(iso,wd,hol)=>/-12-(29|30|31)$/.test(iso)?'closedX':wd===0?'closed':(wd===6||hol)?'we':'wd';
@@ -247,7 +248,16 @@ function offInfo(){const c=closedN(ym),t=mon(ym).offTotal,D=days(ym),ms=S.member
   $('offInfo').textContent=`＝ 定休${c}日 ＋ その他${Math.max(0,t-c)}日${t<c?'（定休日より少ないです）':''}${ms.length?`・この人数で全員取れる休みは最大${mx}日`:''}`;}
 const inWork=(m,iso)=>(!m.start||iso>=m.start)&&(!m.end||iso<=m.end);
 const inRet=(m,iso)=>!!(m.end&&m.leaveEnd&&iso>m.end&&iso<=m.leaveEnd);
-const act=(m,iso)=>inWork(m,iso)||inRet(m,iso);
+const TC={};
+function retTail(m){if(!m.end)return null;const base=m.leaveEnd&&m.leaveEnd>m.end?m.leaveEnd:m.end;const v=base.slice(0,7);const M=S.months[v];if(!M||!(M.offTotal>=0))return null;
+  const key=[m.start,m.end,m.leaveEnd,M.offTotal,JSON.stringify(M.over||{})].join('|');if(TC[m.id]&&TC[m.id].key===key)return TC[m.id];
+  const D=days(v),openAll=D.filter(d=>d.kind!=='closed').length,openAct=D.filter(d=>d.kind!=='closed'&&inWork(m,d.iso)).length;
+  let used=Math.round(extraOff(v)*(openAll?openAct/openAll:0));D.forEach(d=>{if(d.iso<=base&&d.kind==='closed'&&!d.nk&&(!m.start||d.iso>=m.start))used++;});
+  const tail=new Set();let end=base;for(const d of D){if(d.iso<=base||d.nk)continue;if(used>=M.offTotal)break;used++;end=d.iso;if(d.kind!=='closed')tail.add(d.iso);}
+  return TC[m.id]={key,tail,end};}
+const inTail=(m,iso)=>!!retTail(m)?.tail.has(iso);
+const retEnd=m=>retTail(m)?.end||m.leaveEnd||m.end;
+const act=(m,iso)=>inWork(m,iso)||inRet(m,iso)||(!!m.end&&iso>m.end&&iso<=retEnd(m));
 
 /* ---------- 特徴テキストの解釈 ---------- */
 function parseNote(t){
@@ -293,8 +303,8 @@ function trial(D,info,st,help,three){
   const reqA=D.map(d=>{if(d.kind==='closed')return {E:0,M:0,L:0,O:0};const r=three[d.iso]?{E:1,M:1,L:1,O:0}:{...st.req[d.kind],O:0};const c=CAT(help[d.iso]);if(c==='L')r.L=Math.max(1,r.L-1);return r;});
   const reqOf=d=>reqA[d.i];const hasHelp=i=>CAT(help[D[i].iso])==='L'&&!three[D[i].iso];
   const reqT=d=>{const r=reqOf(d);return r.E+r.M+r.L;};
-  const g=info.map(x=>D.map(d=>{if(d.kind==='closed')return 'C';if(inRet(x.m,d.iso))return 'PL';if(!inWork(x.m,d.iso))return 'X';const w=x.w[d.iso];return w==='PL'?'PL':w==='OFF'?'WOFF':'';}));
-  const rest=(k,i)=>{if(i<0||i>=n)return ((D[0].wd+i)%7+7)%7===0;const c=g[k][i];return c==='C'||c==='OFF'||c==='WOFF'||c==='PL'||c==='X';};
+  const g=info.map(x=>D.map(d=>{if(d.kind==='closed')return 'C';if(inRet(x.m,d.iso))return 'PL';if(inTail(x.m,d.iso))return 'ROFF';if(!inWork(x.m,d.iso))return 'X';const w=x.w[d.iso];return w==='PL'?'PL':w==='OFF'?'WOFF':'';}));
+  const rest=(k,i)=>{if(i<0||i>=n)return ((D[0].wd+i)%7+7)%7===0;const c=g[k][i];return c==='C'||c==='OFF'||c==='WOFF'||c==='PL'||c==='X'||c==='ROFF';};
   const lb12=i=>help[D[i].iso]==='LB'||g.some(row=>row[i]==='LB');
   const fixedCat=(k,i)=>{const w=info[k].w[D[i].iso];return w==='E'||w==='L'?w:null;};
   const off0=(D[0].wd+6)%7;const weekOf=i=>Math.floor((i+off0)/7);
@@ -420,14 +430,14 @@ function generate(){
 
 /* ---------- 集計 ---------- */
 function cellCode(M,m,d){
-  if(d.kind==='closed')return 'C';if(inRet(m,d.iso))return 'PL';if(!inWork(m,d.iso))return 'X';
+  if(d.kind==='closed')return 'C';if(inRet(m,d.iso))return 'PL';if(inTail(m,d.iso))return 'ROFF';if(!inWork(m,d.iso))return 'X';
   const c=M.sched?.[m.id]?.[d.iso];const w=M.wishes[m.id]?.[d.iso];
   if(w==='PL')return 'PL';if(c==='OFF'&&w==='OFF')return 'WOFF';if(c==='WOFF'&&w!=='OFF')return 'OFF';
   return c||'';
 }
 function stats(v,D){
   const M=mon(v),st=S.settings,info=memberInfo(v,D);
-  return info.map(x=>{let h=0,pl=0,off=0,out=0,nk=0;const cn={E:0,M:0,L:0};D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c))h+=shH(st.shifts[d.kind]?.[baseC(c)]);const ct=CAT(c);if(ct==='O')out++;else if(ct)cn[ct]++;if(c==='PL')pl++;if(c==='OFF'||c==='WOFF'||(c==='C'&&!d.nk&&act(x.m,d.iso)))off++;if(c==='C'&&d.nk&&act(x.m,d.iso))nk++;});
+  return info.map(x=>{let h=0,pl=0,off=0,out=0,nk=0;const cn={E:0,M:0,L:0};D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c))h+=shH(st.shifts[d.kind]?.[baseC(c)]);const ct=CAT(c);if(ct==='O')out++;else if(ct)cn[ct]++;if(c==='PL')pl++;if(c==='OFF'||c==='WOFF'||c==='ROFF'||(c==='C'&&!d.nk&&act(x.m,d.iso)))off++;if(c==='C'&&d.nk&&act(x.m,d.iso))nk++;});
     return {...x,h,plN:pl,off,nk,restAll:off+pl+nk,out,cn,total:h+pl*st.plHours};});
 }
 
@@ -499,10 +509,10 @@ function viewSched(){
   const body=D.map(d=>{
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length+(anyHelp?1:0)}">${d.nk?'休業日（公休に含まない）':'定休日'}</td><td class="cnt"></td></tr>`;
     const hcode=helpOf(M,d.iso);const cnt={E:0,M:0,L:0};if(CAT(hcode))cnt[CAT(hcode)]++;
-    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(inRet(x.m,d.iso)?'PL':inWork(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=inWork(x.m,d.iso)?w[d.iso]:undefined;
+    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(inRet(x.m,d.iso)?'PL':inTail(x.m,d.iso)?'ROFF':inWork(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=inWork(x.m,d.iso)?w[d.iso]:undefined;
       if(CAT(c))cnt[CAT(c)]++;
       const mark=(ws==='E'||ws==='L')&&CAT(c)===ws?'<u>希</u>':'';const miss=M.sched&&(((ws==='E'||ws==='L')&&CAT(c)!==ws)||(ws==='OFF'&&c!=='WOFF'))?' miss':'';
-      return `<td class="c"${c==='X'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${CAT(c)==='O'?'O o-'+CAT(baseC(c)):c||'N'}${miss}">${inRet(x.m,d.iso)?'有給消化':CAT(c)==='O'?`<small>ヘルプ</small>${shortOf(d.kind,c)}`:c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
+      return `<td class="c"${c==='X'||c==='ROFF'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${CAT(c)==='O'?'O o-'+CAT(baseC(c)):c||'N'}${miss}">${inRet(x.m,d.iso)?'有給消化':CAT(c)==='O'?`<small>ヘルプ</small>${shortOf(d.kind,c)}`:c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
     const r=reqDay(M,d);
     const ct=M.sched?['E','M','L'].map(k=>`<span class="${k}${cnt[k]<r[k]||(k!=='L'&&cnt[k]>r[k])?' short':''}" title="${NAME[k]}">${cnt[k]}</span>`).join(''):'';
     const lk=lackOf(d);const hc=`<td class="c" data-act="hcell" data-d="${d.iso}">${hcode?`<span class="p p-I"><small>${esc(helpName(M,d.iso)||'ヘルプ')}</small>${shortOf(d.kind,hcode)}</span>`:lk?`<span class="p p-H">${Object.entries(lk).map(([c,n])=>(c==='L'?shortOf(d.kind,d.kind==='wd'?'LA':'L'):SHORT[c])+(n>1?'×'+n:'')).join('・')}不足</span>`:'<span class="p p-N">＋</span>'}</td>`;
@@ -523,7 +533,7 @@ function viewWish(){
   const P={OFF:'WOFF',E:'E',L:'LA',PL:'PL'};
   const body=D.map(d=>{
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ms.length}">${d.nk?'休業日（公休に含まない）':'定休日'}</td></tr>`;
-    return `<tr class="${rowCls(d)}">${dayCell(d)}${ms.map(m=>{if(inRet(m,d.iso))return '<td><span class="p p-PL">有給消化</span></td>';if(!inWork(m,d.iso))return '<td><span class="p p-X">在籍外</span></td>';const c=(M.wishes[m.id]||{})[d.iso]||'';
+    return `<tr class="${rowCls(d)}">${dayCell(d)}${ms.map(m=>{if(inRet(m,d.iso))return '<td><span class="p p-PL">有給消化</span></td>';if(inTail(m,d.iso))return '<td><span class="p p-ROFF">公休</span></td>';if(!inWork(m,d.iso))return '<td><span class="p p-X">在籍外</span></td>';const c=(M.wishes[m.id]||{})[d.iso]||'';
       return `<td class="c" data-act="wcell" data-m="${m.id}" data-d="${d.iso}"><span class="p p-${c?P[c]:'N'}">${c?WSHORT[c]:'＋'}</span></td>`;}).join('')}</tr>`;}).join('');
   return `<p class="note">マスを押して選びます。休み希望は1人${st.offWish}日まで（ほかの人と同じ日は不可）、早番・遅番希望は合わせて${st.shiftWish}つまで、有給は制限なし。</p>
   <div class="sum">${cards}</div>
@@ -553,14 +563,14 @@ function tenure(m){const D=days(ym),[,mo]=ymParts(ym),a=D.filter(d=>inWork(m,d.i
   if(m.leaveEnd&&m.end&&m.leaveEnd<=m.end)return '退職日は最終出勤日より後の日にしてください';
   if(!m.start&&!m.end)return 'ずっと在籍（入社日・最終出勤日なし）';
   if(!a.length&&!r.length)return `${mo}月は在籍していません（シフトに出ません）`;
-  const rt=r.length?`、${r[0].d}日〜${r[r.length-1].d}日は有給消化${r.length}日（${fmtH(r.length*S.settings.plHours)}h）${m.leaveEnd.startsWith(ym)?`、${+m.leaveEnd.slice(8)}日で退職`:''}`:'';
+  const tl=D.filter(d=>inTail(m,d.iso)),re=retEnd(m);const rt=(r.length?`、${r[0].d}日〜${r[r.length-1].d}日は有給消化${r.length}日（${fmtH(r.length*S.settings.plHours)}h）`:'')+(tl.length?`、そのあと残りの公休${tl.length}日（${tl.map(d=>d.d).join('・')}日）`:'')+(m.end&&re&&re.startsWith(ym)&&(r.length||tl.length)?`、${+re.slice(8)}日で退職`:'');
   if(a.length===D.length)return `${mo}月はまるまる出勤`;
-  return `${mo}月は ${a.length?`${a[0].d}日〜${a[a.length-1].d}日 出勤`:'出勤なし'}${rt}。目標時間と公休は出勤する日数に合わせて減ります`;}
+  return `${mo}月は ${a.length?`${a[0].d}日〜${a[a.length-1].d}日 出勤`:'出勤なし'}${rt}。${tl.length?'公休はその月の日数をぜんぶ使い、':''}目標時間${tl.length?'':'と公休'}は出勤する日数に合わせて${tl.length?'減ります（有給分は別に足します）':'減ります'}`;}
 function viewMem(){
   const cards=S.members.map((m,k)=>`<div class="card"><div class="hd"><input value="${esc(m.name)}" data-in="name" data-m="${m.id}" aria-label="名前"><button class="ic" data-act="up" data-m="${m.id}" aria-label="上へ" ${k?'':'disabled'}>↑</button><button class="ic" data-act="down" data-m="${m.id}" aria-label="下へ" ${k<S.members.length-1?'':'disabled'}>↓</button><button data-act="del" data-m="${m.id}">${delArm===m.id?'本当に削除':'削除'}</button></div>
     <label class="lbl" for="note-${m.id}">休みの取り方・シフトの特徴</label><textarea id="note-${m.id}" data-in="note" data-m="${m.id}" placeholder="例: 日曜に続けて月曜も休みたい / 水曜休みが好き / 遅番が好き">${esc(m.note)}</textarea>
     <div id="chips-${m.id}">${chipsHtml(m)}</div>
-    <div class="meta"><div class="dt"><label class="f">入社日（この日から出勤） <input type="date" value="${esc(m.start)}" data-in="start" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="start" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">最終出勤日（この日まで） <input type="date" value="${esc(m.end)}" data-in="end" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="end" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">残りの有給 <input type="number" id="pl-${m.id}" min="0" max="60" step="1" value="${esc(m.plLeft??'')}" placeholder="—" data-in="plLeft" data-m="${m.id}"> 日</label><span class="note" style="margin:0">入れると退職日を自動で決めます</span></div><div class="dt"><label class="f">退職日（有給消化の最後の日） <input type="date" id="le-${m.id}" value="${esc(m.leaveEnd||'')}" data-in="leaveEnd" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="leaveEnd" data-m="${m.id}">消す</button></div><p class="note" style="margin:0">最終出勤日の翌日から退職日までの営業日は、すべて有給（消化）になります。日曜・休業日は数えません。残りの有給を入れると、その日数だけ営業日を数えた日が退職日になります（例：16日が最終出勤で残り2日なら、17日・18日が有給で18日が退職日）。退職日は直接どの日にでも変えられます。</p><p class="note" id="ten-${m.id}" style="margin:0">${tenure(m)}</p><label class="f">個別の目標 <input type="number" step="0.5" min="0" value="${esc(m.target)}" placeholder="共通" data-in="target" data-m="${m.id}"> h</label></div></div>`).join('');
+    <div class="meta"><div class="dt"><label class="f">入社日（この日から出勤） <input type="date" value="${esc(m.start)}" data-in="start" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="start" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">最終出勤日（この日まで） <input type="date" value="${esc(m.end)}" data-in="end" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="end" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">残りの有給 <input type="number" id="pl-${m.id}" min="0" max="60" step="1" value="${esc(m.plLeft??'')}" placeholder="—" data-in="plLeft" data-m="${m.id}"> 日</label><span class="note" style="margin:0">入れると退職日を自動で決めます</span></div><div class="dt"><label class="f">有給消化の最後の日（このあと残りの公休を入れて退職日が決まります） <input type="date" id="le-${m.id}" value="${esc(m.leaveEnd||'')}" data-in="leaveEnd" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="leaveEnd" data-m="${m.id}">消す</button></div><p class="note" style="margin:0">最終出勤日の翌日から退職日までの営業日は、すべて有給（消化）になります。日曜・休業日は数えません。残りの有給を入れると、その日数だけ営業日を数えた日が退職日になります（例：16日が最終出勤で残り2日なら、17日・18日が有給で18日が退職日）。退職日は直接どの日にでも変えられます。</p><p class="note" id="ten-${m.id}" style="margin:0">${tenure(m)}</p><label class="f">個別の目標 <input type="number" step="0.5" min="0" value="${esc(m.target)}" placeholder="共通" data-in="target" data-m="${m.id}"> h</label></div></div>`).join('');
   return `<div class="row"><b>${S.members.length}人</b><button class="go" data-act="add">＋ メンバー追加</button><span class="note" style="margin:0">文章を書くと自動で読み取ります。読み取り結果はボタンで直せます。入れ替わりは「入社・異動日」「最終日」で、その月の途中から・途中までの人も作れます。</span></div><div class="cards">${cards}</div>`;
 }
 function viewSet(){

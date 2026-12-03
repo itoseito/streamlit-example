@@ -120,7 +120,8 @@ tr.three>td:first-child{box-shadow:inset 4px 0 0 var(--t3b)}
 td.dc em.e3{background:var(--t3b);color:#fff}
 tr.three-c>td{background:color-mix(in srgb,var(--t3) 60%,transparent)}
 tr.three-c>td:first-child{box-shadow:inset 3px 0 0 color-mix(in srgb,var(--t3b) 55%,transparent)}
-td.dc .b3{display:block;margin:3px 0 0;padding:2px 5px;font:inherit;font-size:10px;font-weight:700;line-height:1.25;border:1.5px dashed var(--t3b);border-radius:8px;background:var(--card);color:var(--t3b);cursor:pointer;white-space:nowrap}
+td.dc .b3w{display:grid;gap:3px;margin-top:3px}td.dc .b3w small{font-size:9px;color:var(--t3b);font-weight:700;line-height:1}td.dc .b3.b3h{border-color:var(--sun);color:var(--sun)}
+td.dc .b3{display:block;margin:0;padding:1px 5px;font:inherit;font-size:10px;font-weight:700;line-height:1.25;border:1.5px dashed var(--t3b);border-radius:8px;background:var(--card);color:var(--t3b);cursor:pointer;white-space:nowrap}
 td.dc .b3:hover{background:var(--t3)}
 td.cnt .t3{background:var(--t3b);color:#fff;padding:0 6px;font-size:11px}
 td.cnt .short{background:var(--sun);color:#fff}
@@ -659,7 +660,7 @@ function renderLegend(){
   const lg=(c,label,pre,x)=>`<span><b class="p p-${c}" style="min-width:3em;height:24px">${label}</b>${pre}${esc(x.s)}–${esc(x.e)}・${fmtH(shH(x))}h</span>`;
   $('legend').innerHTML=[lg('E','早','',sh.wd.E),lg('M','中','平日 ',sh.wd.M),lg('LA',shortOf('wd','LA'),'',sh.wd.LA),lg('LB',shortOf('wd','LB'),'',sh.wd.LB),lg('M','中','土祝 ',sh.we.M),lg('L',shortOf('we','L'),'土祝 ',sh.we.L),lg('LB',shortOf('we','LB'),'土祝 調整用 ',sh.we.LB)].join('')+`<span><b class="p p-E3" style="min-width:3em;height:24px">早長</b><b class="p p-M3" style="min-width:3em;height:24px">中長</b>3人回し 平日 ${esc(sh.wd.E3.s)}–${esc(sh.wd.E3.e)}／${esc(sh.wd.M3.s)}–${esc(sh.wd.M3.e)}・土祝 ${esc(sh.we.E3.s)}–${esc(sh.we.E3.e)}／${esc(sh.we.M3.s)}–${esc(sh.we.M3.e)}</span>`+`<span><b class="p p-PL" style="min-width:3em;height:24px">有給</b>${fmtH(S.settings.plHours)}h換算</span>`;
 }
-function dayCell(d,s3){return `<td class="dc" data-act="day" data-d="${d.iso}" title="${esc(d.hol||KIND[d.st]||KIND[d.kind])}（押すと日の種類を選べます）"><b>${d.d}</b><i>${WD[d.wd]}</i>${s3==='on'||(s3===undefined&&isThree(mon(ym),d.iso))?'<em class="e3">3人回し</em>':s3==='cand'?`<button class="b3" data-act="mk3" data-d="${d.iso}" title="人数が3人の日です。押すと3人回し（早・中が長め）にします">3人回しに<br>する？</button>`:''}${d.ov?'<s>変更</s>':d.hol?`<s>${esc(d.hol)}</s>`:''}</td>`;}
+function dayCell(d,s3){return `<td class="dc" data-act="day" data-d="${d.iso}" title="${esc(d.hol||KIND[d.st]||KIND[d.kind])}（押すと日の種類を選べます）"><b>${d.d}</b><i>${WD[d.wd]}</i>${s3==='on'||(s3===undefined&&isThree(mon(ym),d.iso))?'<em class="e3">3人回し</em>':s3==='cand'?`<span class="b3w"><small>3人の日</small><button class="b3" data-act="mk3" data-d="${d.iso}" title="3人回しにする（早・中が長め）">3人回し</button><button class="b3 b3h" data-act="no3" data-d="${d.iso}" title="ヘルプを入れる">ヘルプ</button></span>`:''}${d.ov?'<s>変更</s>':d.hol?`<s>${esc(d.hol)}</s>`:''}</td>`;}
 function rowCls(d){return `w${d.wd} k-${d.kind}${d.hol?' hol':''}${d.kind==='closed'?' closed':''}`;}
 const short3=n=>{const a=[...String(n)];return a.length>4?a.slice(0,4).join(''):n;};
 function viewSched(){
@@ -821,7 +822,7 @@ function viewHelp(){
   ${sec('help',8,'ヘルプ（来る・行く）',`<dl>
     <dt>🙋 ヘルプが来る時</dt><dd>右はしの <kbd>ヘルプ</kbd> 列のマスを押す → 名前を入れて番を選ぶ（時間の手入力もOK）→ <kbd>自動作成</kbd> で作り直すと、その分ほかの人が休めます</dd>
     <dt>🏃 ヘルプに行く時</dt><dd>依頼が来たら、その人のマスを押して「他店にヘルプ」を選ぶ。自動では作りません</dd>
-    <dt>😢 どうしても人が足りない日</dt><dd>3人しか出られない日は、行がうすいオレンジになり、日付の下に <kbd>3人回しにする？</kbd> が出ます（<b>候補</b>）。押すと3人回しに決まり、早番・中番が長めになって、時間も自動で合わせ直します。やめる時・あとから変える時は、日付を押して「3人回しにする／やめる」を選びます</dd></dl>`)}
+    <dt>😢 どうしても人が足りない日</dt><dd>3人しか出られない日は、行がうすいオレンジになり、日付の下に <kbd>3人回し</kbd> <kbd>ヘルプ</kbd> の2つのボタンが出ます。<kbd>3人回し</kbd> を押すと早番・中番が長めになり、時間も自動で合わせ直します。<kbd>ヘルプ</kbd> を押すと、そのままヘルプの人を入れる画面が開きます。やめる時・あとから変える時は、日付を押して「3人回しにする／やめる」を選びます</dd></dl>`)}
   ${sec('rule',9,'自動作成が守るルール',`<ul>
     <li>毎日、自分の店で <b>早番1・中番1・遅番2</b>（ヘルプが来る番はその分減らす）</li>
     <li>全員の時間を<b>目標ぴったり</b>にする。足りない・多い時は<b>遅番の始まる時間を30分〜1時間ずつ早める／遅らせる</b>（例 遅12・遅14:30）。早番・中番の時間は変えません</li>
@@ -992,6 +993,7 @@ document.addEventListener('click',e=>{
           :{t:'この日を3人回しにする',note:'早・中が長め',col:'#e8742c',fn:()=>set3(d.iso,true)}]:[];
       openPop(t,`${d.d}日(${WD[d.wd]})`,[...pre,...['wd','we','closed','closedX'].map(k=>({t:(d.st===k?'✓ ':'')+'日の種類：'+KIND[k],note:k===auto?'いつもの':'',col:col[k],fn:()=>setSt(k)}))]);break;}
     case 'mk3':e.stopPropagation();set3(t.dataset.d,true);break;
+    case 'no3':{e.stopPropagation();const iso=t.dataset.d;M.three=M.three||{};M.three[iso]='off';save();render();const hc=document.querySelector(`td[data-act=hcell][data-d="${iso}"]`);if(hc)helpMenu(hc,iso);break;}
     case 'unpinAll':if(!confirm('📌 先に決めたマスを全部外しますか？（今のシフト表はそのまま。次の「自動作成」から自動になります）'))break;M.pin={};save();render();toast('固定を全部外しました');break;
     case 'copy':copyText(tsv(),'コピーしました。Excelやスプレッドシートに貼り付けできます');break;
     case 'clearSample':S={v:1,members:[],settings:S.settings,months:{},lastTarget:174};mon(ym);save();tab='mem';render();toast('サンプルを消しました。メンバーを追加してください');break;

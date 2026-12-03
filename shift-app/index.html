@@ -76,6 +76,8 @@ main{padding-block:6px 56px}
 .sc .big small{font-size:13px;font-weight:500;color:var(--mute)}
 .sc .bar{height:8px;border-radius:8px;background:var(--off);margin:8px 0 6px;overflow:hidden}
 .sc .bar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--M),var(--LA))}
+.sc .cn{display:flex;gap:4px;margin-top:8px}
+.sc .cn .p{min-width:0;flex:1;height:22px;font-size:12px;border-radius:7px}
 .sc .mt{font-size:12px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap}
 .dv{font-weight:700;border-radius:999px;padding:0 8px;font-size:12px;background:var(--off)}
 .dv.good{color:var(--good)}
@@ -314,6 +316,8 @@ function trial(D,info,st,help,three){
     }
   }
   const hours=info.map(()=>0);const left=g.map(row=>row.filter(c=>c==='').length);
+  const tot={E:0,M:0,L:0};D.forEach((d,i)=>{if(d.kind==='closed')return;const r=reqA[i];tot.E+=r.E;tot.M+=r.M;tot.L+=r.L;});const tt=tot.E+tot.M+tot.L||1;
+  const wN=left.slice();const expC=wN.map(w=>({E:w*tot.E/tt,M:w*tot.M/tt,L:w*tot.L/tt}));const cc=info.map(()=>({E:0,M:0,L:0,O:0}));
   for(let i=0;i<n;i++){
     const d=D[i];if(d.kind==='closed')continue;
     const kind=d.kind,req=reqOf(d),cnt={E:0,M:0,L:0},catOf={},W=[];
@@ -323,16 +327,17 @@ function trial(D,info,st,help,three){
     const needAvg=k=>left[k]>0?(info[k].tgtWork-hours[k])/left[k]:8;
     const cs=(k,cat)=>{const p=info[k].pref;let s=0;if(p.shift===cat)s+=3;if(p.avoid===cat)s-=4;const na=needAvg(k);
       if(cat==='M'&&kind==='wd')s+=(na-8)*3;if(cat==='L'&&kind==='wd')s+=(8-na)*1.5;
-      if(cat==='E'&&i>0&&CAT(g[k][i-1])==='L')s-=3;return s+Math.random()*1.5;};
+      if(cat==='E'&&i>0&&CAT(g[k][i-1])==='L')s-=3;if(cat!=='O'&&wN[k]){const done=wN[k]-left[k];s-=2*(cc[k][cat]-expC[k][cat]*done/wN[k]);}return s+Math.random()*1.5;};
     for(const cat of ['E','M','L'])while(cnt[cat]<req[cat]&&R.length){let bj=0,bs=-1e9;R.forEach((k,j)=>{const s=cs(k,cat);if(s>bs){bs=s;bj=j;}});catOf[R.splice(bj,1)[0]]=cat;cnt[cat]++;}
     for(const k of R){catOf[k]='O';}
-    for(const k of W){const cat=catOf[k];const c=cat==='O'?'>'+(needAvg(k)<7.6?'LB':(kind==='wd'?'LA':'L')):cat==='L'?(needAvg(k)<7.6&&!(kind==='we'&&lb12(i))?'LB':(kind==='wd'?'LA':'L')):(three[d.iso]?cat+'3':cat);g[k][i]=c;hours[k]+=hrs(kind,c);left[k]--;}
+    for(const k of W){const cat=catOf[k];cc[k][cat]++;const c=cat==='O'?'>'+(needAvg(k)<7.6?'LB':(kind==='wd'?'LA':'L')):cat==='L'?(needAvg(k)<7.6&&!(kind==='we'&&lb12(i))?'LB':(kind==='wd'?'LA':'L')):(three[d.iso]?cat+'3':cat);g[k][i]=c;hours[k]+=hrs(kind,c);left[k]--;}
   }
   const mcost=k=>{
-    const x=info[k],p=x.pref;let h=0,c=0,run=0;
+    const x=info[k],p=x.pref;let h=0,c=0,run=0;const nc={E:0,M:0,L:0,O:0};
     for(let i=0;i<n;i++){const code=g[k][i],d=D[i],cat=CAT(code);
-      if(cat){h+=hrs(d.kind,code);run++;if(d.kind==='we'&&code==='LB')c+=0.3;if(run>st.maxStreak)c+=80;if(p.shift&&p.shift!==cat)c+=1.5;if(p.avoid===cat)c+=5;if(cat==='E'&&i>0&&CAT(g[k][i-1])==='L')c+=3;}
+      if(cat){nc[cat]++;h+=hrs(d.kind,code);run++;if(d.kind==='we'&&code==='LB')c+=0.3;if(run>st.maxStreak)c+=80;if(p.shift&&p.shift!==cat)c+=1.5;if(p.avoid===cat)c+=5;if(cat==='E'&&i>0&&CAT(g[k][i-1])==='L')c+=3;}
       else{run=0;if(code==='OFF'){c-=(p.days[d.wd]||0)*3;if(p.streak&&(rest(k,i-1)||rest(k,i+1)))c-=2;}}}
+    const e=expC[k];c+=1.5*((nc.E-e.E)**2+(nc.M-e.M)**2+(nc.L-e.L)**2);
     const dv=h-x.tgtWork;return c+dv*dv*6+(Math.abs(dv)>0.01?40:0);};
   const cost=info.map((_,k)=>mcost(k));
   for(let pass=0;pass<8;pass++){
@@ -416,8 +421,8 @@ function cellCode(M,m,d){
 }
 function stats(v,D){
   const M=mon(v),st=S.settings,info=memberInfo(v,D);
-  return info.map(x=>{let h=0,pl=0,off=0,out=0;D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c))h+=shH(st.shifts[d.kind]?.[baseC(c)]);if(CAT(c)==='O')out++;if(c==='PL')pl++;if(c==='OFF'||c==='WOFF')off++;});
-    return {...x,h,plN:pl,off,out,total:h+pl*st.plHours};});
+  return info.map(x=>{let h=0,pl=0,off=0,out=0;const cn={E:0,M:0,L:0};D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c))h+=shH(st.shifts[d.kind]?.[baseC(c)]);const ct=CAT(c);if(ct==='O')out++;else if(ct)cn[ct]++;if(c==='PL')pl++;if(c==='OFF'||c==='WOFF')off++;});
+    return {...x,h,plN:pl,off,out,cn,total:h+pl*st.plHours};});
 }
 
 /* ---------- 保存 ---------- */
@@ -479,7 +484,7 @@ function viewSched(){
         if(w==='OFF'&&c!=='WOFF')warn.push(`${esc(x.m.name)}さん ${d.d}日の休み希望が入っていません`);});});
   }
   const cards=ss.map(x=>{const dv=x.total-x.tgtAll;const cls=Math.abs(dv)<0.05?'good':'bad';const pct=x.tgtAll?Math.min(100,x.total/x.tgtAll*100):0;
-    return `<div class="sc"><b title="${esc(x.m.name)}">${esc(x.m.name)}</b><div class="big">${fmtH(x.total)}<small> / ${fmtH(x.tgtAll)}h</small></div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt"><span class="dv ${cls}">${Math.abs(dv)<0.05?'±0':(dv>0?'+':'')+fmtH(dv)}h</span><span>休み${x.off+closedN(ym)}日</span>${x.plN?`<span>有給${x.plN}</span>`:''}${x.out?`<span>他店ヘルプ${x.out}</span>`:''}</div></div>`;}).join('');
+    return `<div class="sc"><b title="${esc(x.m.name)}">${esc(x.m.name)}</b><div class="big">${fmtH(x.total)}<small> / ${fmtH(x.tgtAll)}h</small></div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt"><span class="dv ${cls}">${Math.abs(dv)<0.05?'±0':(dv>0?'+':'')+fmtH(dv)}h</span><span>休み${x.off+closedN(ym)}日</span>${x.plN?`<span>有給${x.plN}</span>`:''}${x.out?`<span>他店ヘルプ${x.out}</span>`:''}</div><div class="cn"><span class="p p-E">早${x.cn.E}</span><span class="p p-M">中${x.cn.M}</span><span class="p p-LA">遅${x.cn.L}</span></div></div>`;}).join('');
   {const hd=D.filter(d=>d.kind!=='closed'&&helpOf(M,d.iso));var helpCard=hd.length?`<div class="sc"><b>ヘルプに来る人</b><div class="big">${hd.length}<small> 日・${fmtH(hd.reduce((a,d)=>a+shH(st.shifts[d.kind][helpOf(M,d.iso)]),0))}h</small></div><div class="mt" style="margin-top:6px">${hd.map(d=>`<span class="dv">${d.d}日 ${shortOf(d.kind,helpOf(M,d.iso))}${helpName(M,d.iso)?' '+esc(helpName(M,d.iso))+'さん':''}</span>`).join('')}</div></div>`:'';}
   const many=ss.length>8;
   const lackOf=d=>{if(!M.sched||d.kind==='closed')return null;const r=reqDay(M,d),cnt=cntDay(M,ss,d);const o={};let any=false;['E','M','L'].forEach(c=>{if(cnt[c]<r[c]){o[c]=r[c]-cnt[c];any=true;}});return any?o:null;};

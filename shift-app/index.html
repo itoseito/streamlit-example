@@ -311,7 +311,8 @@ function trial(D,info,st,help,three){
   const reqA=D.map(d=>{if(d.kind==='closed')return {E:0,M:0,L:0,O:0};const r=three[d.iso]?{E:1,M:1,L:1,O:0}:{...st.req[d.kind],O:0};const c=CAT(help[d.iso]);if(c==='L')r.L=Math.max(1,r.L-1);return r;});
   const reqOf=d=>reqA[d.i];const hasHelp=i=>CAT(help[D[i].iso])==='L'&&!three[D[i].iso];
   const reqT=d=>{const r=reqOf(d);return r.E+r.M+r.L;};
-  const g=info.map(x=>D.map(d=>{if(d.kind==='closed')return 'C';if(inRet(x.m,d.iso))return 'PL';if(inTail(x.m,d.iso))return 'ROFF';if(!inWork(x.m,d.iso))return 'X';const w=x.w[d.iso];return w==='PL'?'PL':w==='OFF'?'WOFF':'';}));
+  const g=info.map(x=>D.map(d=>{if(d.kind==='closed')return 'C';if(inRet(x.m,d.iso))return 'PL';if(inTail(x.m,d.iso))return 'ROFF';if(!inWork(x.m,d.iso))return 'X';const w=x.w[d.iso];if(x.outFix&&x.outFix[d.iso])return x.outFix[d.iso];return w==='PL'?'PL':w==='OFF'?'WOFF':'';}));
+  const fxO=(k,i)=>!!(info[k].outFix&&info[k].outFix[D[i].iso]);
   const rest=(k,i)=>{if(i<0||i>=n)return ((D[0].wd+i)%7+7)%7===0;const c=g[k][i];return c==='C'||c==='OFF'||c==='WOFF'||c==='PL'||c==='X'||c==='ROFF';};
   const lb12=i=>help[D[i].iso]==='LB'||g.some(row=>row[i]==='LB');
   const fixedCat=(k,i)=>{const w=info[k].w[D[i].iso];return w==='E'||w==='L'?w:null;};
@@ -338,7 +339,7 @@ function trial(D,info,st,help,three){
       g[k][bi]='OFF';avail[bi]--;offCnt[bi]++;need[k]--;
     }
   }
-  const hours=info.map(()=>0);const left=g.map(row=>row.filter(c=>c==='').length);
+  const hours=info.map((x,k)=>{let h=0;for(let i=0;i<n;i++)if(fxO(k,i))h+=hrs(D[i].kind,g[k][i]);return h;});const left=g.map(row=>row.filter(c=>c==='').length);
   const tot={E:0,M:0,L:0};D.forEach((d,i)=>{if(d.kind==='closed')return;const r=reqA[i];tot.E+=r.E;tot.M+=r.M;tot.L+=r.L;});const tt=tot.E+tot.M+tot.L||1;
   const wN=left.slice();const expC=wN.map(w=>({E:w*tot.E/tt,M:w*tot.M/tt,L:w*tot.L/tt}));const cc=info.map(()=>({E:0,M:0,L:0,O:0}));
   for(let i=0;i<n;i++){
@@ -352,8 +353,7 @@ function trial(D,info,st,help,three){
       if(cat==='M'&&kind==='wd')s+=(na-8)*3;if(cat==='L'&&kind==='wd')s+=(8-na)*1.5;
       if(cat==='E'&&i>0&&CAT(g[k][i-1])==='L')s-=3;if(cat!=='O'&&wN[k]){const done=wN[k]-left[k];s-=2*(cc[k][cat]-expC[k][cat]*done/wN[k]);}return s+Math.random()*1.5;};
     for(const cat of ['E','M','L'])while(cnt[cat]<req[cat]&&R.length){let bj=0,bs=-1e9;R.forEach((k,j)=>{const s=cs(k,cat);if(s>bs){bs=s;bj=j;}});catOf[R.splice(bj,1)[0]]=cat;cnt[cat]++;}
-    if(hasHelp(i)&&R.length){let bj=0,bs=-1e9;R.forEach((k,j)=>{const s=cs(k,'L');if(s>bs){bs=s;bj=j;}});catOf[R.splice(bj,1)[0]]='L';cnt.L++;}
-    for(const k of R){catOf[k]='O';}
+    for(const k of R){catOf[k]='L';cnt.L++;}
     for(const k of W){const cat=catOf[k];cc[k][cat]++;const c=cat==='O'?'>'+(needAvg(k)<7.6?'LB':(kind==='wd'?'LA':'L')):cat==='L'?(needAvg(k)<7.6&&!(kind==='we'&&lb12(i))?'LB':(kind==='wd'?'LA':'L')):(three[d.iso]?cat+'3':cat);g[k][i]=c;hours[k]+=hrs(kind,c);left[k]--;}
   }
   const mcost=k=>{
@@ -371,7 +371,7 @@ function trial(D,info,st,help,three){
       const W=[];for(let k=0;k<K;k++)if(CAT(g[k][i]))W.push(k);
       const cnt={E:0,M:0,L:0,O:0};W.forEach(k=>cnt[CAT(g[k][i])]++);const req=reqOf(d);
       for(const k of W){
-        const cur=g[k][i];
+        if(fxO(k,i))continue;const cur=g[k][i];
         for(const alt of codesI[i]){
           if(alt===cur)continue;const cc=CAT(cur),ca=CAT(alt);
           if(cc!==ca&&(fixedCat(k,i)||cnt[cc]<=req[cc]||ca==='O'||(ca==='L'?cnt.L>=req.L:cnt[ca]>=req[ca])))continue;
@@ -382,7 +382,7 @@ function trial(D,info,st,help,three){
         }
       }
       for(let a=0;a<W.length;a++)for(let b=a+1;b<W.length;b++){
-        const ka=W[a],kb=W[b],ca=g[ka][i],cb=g[kb][i];if(ca===cb)continue;
+        const ka=W[a],kb=W[b],ca=g[ka][i],cb=g[kb][i];if(ca===cb||fxO(ka,i)||fxO(kb,i))continue;
         if(fixedCat(ka,i)&&CAT(cb)!==CAT(ca))continue;if(fixedCat(kb,i)&&CAT(ca)!==CAT(cb))continue;
         g[ka][i]=cb;g[kb][i]=ca;const na=mcost(ka),nb=mcost(kb);
         if(na+nb<cost[ka]+cost[kb]-1e-9){cost[ka]=na;cost[kb]=nb;imp=true;}else{g[ka][i]=ca;g[kb][i]=cb;}
@@ -390,7 +390,7 @@ function trial(D,info,st,help,three){
     }
     if(!imp)break;
   }
-  const tog=k=>{let any=true;while(any){any=false;for(let i=0;i<n;i++){const c=g[k][i],d=D[i];if(CAT(c)!=='L'&&CAT(c)!=='O')continue;for(const alt of codesI[i]){if(alt===c||CAT(alt)!==CAT(c)||(alt==='LB'&&d.kind==='we'&&lb12(i)))continue;g[k][i]=alt;const nc=mcost(k);if(nc<cost[k]-1e-9){cost[k]=nc;any=true;break;}g[k][i]=c;}}}};
+  const tog=k=>{let any=true;while(any){any=false;for(let i=0;i<n;i++){const c=g[k][i],d=D[i];if(CAT(c)!=='L')continue;for(const alt of codesI[i]){if(alt===c||CAT(alt)!==CAT(c)||(alt==='LB'&&d.kind==='we'&&lb12(i)))continue;g[k][i]=alt;const nc=mcost(k);if(nc<cost[k]-1e-9){cost[k]=nc;any=true;break;}g[k][i]=c;}}}};
   const frac=k=>{let h=0;for(let i=0;i<n;i++){const c=g[k][i];if(CAT(c))h+=hrs(D[i].kind,c);}return Math.abs(((h-info[k].tgtWork)%1+1)%1-0.5)<0.01;};
   for(let rep=0;rep<3;rep++)for(let a=0;a<K;a++){
     if(!frac(a))continue;
@@ -408,7 +408,7 @@ function trial(D,info,st,help,three){
       g[a]=sa;g[b]=sb;cost[a]=mcost(a);cost[b]=mcost(b);}
   }
   let short=0;
-  D.forEach((d,i)=>{if(d.kind==='closed')return;const req=reqOf(d),cnt={E:0,M:0,L:0};g.forEach(row=>{const c=CAT(row[i]);if(c)cnt[c]++;});for(const c of ['E','M','L'])short+=Math.max(0,req[c]-cnt[c])*(c==='L'?1:10);short+=(Math.max(0,cnt.E-req.E)+Math.max(0,cnt.M-req.M))*10;for(const c of ['E','M','L'])if(cnt[c]<1)short+=50;const o=g.reduce((a,row)=>a+(CAT(row[i])==='O'?1:0),0),al=hasHelp(i)?0:1;if(o>al)short+=(o-al)*5;});
+  D.forEach((d,i)=>{if(d.kind==='closed')return;const req=reqOf(d),cnt={E:0,M:0,L:0};g.forEach(row=>{const c=CAT(row[i]);if(c)cnt[c]++;});for(const c of ['E','M','L'])short+=Math.max(0,req[c]-cnt[c])*(c==='L'?1:10);short+=(Math.max(0,cnt.E-req.E)+Math.max(0,cnt.M-req.M))*10;for(const c of ['E','M','L'])if(cnt[c]<1)short+=50;const o=cnt.E+cnt.M+cnt.L-(req.E+req.M+req.L),al=hasHelp(i)?0:1;if(o>al)short+=(o-al)*5;});
   return {g,cost:short*1000+cost.reduce((a,b)=>a+b,0)};
 }
 function memberInfo(v,D){
@@ -427,6 +427,7 @@ function generate(){
   if(!info.length){toast('先にメンバーを登録してください');return;}
   M.three=M.three||{};for(const k in M.three)if(M.three[k]==='auto')delete M.three[k];
   const hmap={};D.forEach(d=>{const h=helpOf(M,d.iso);if(h)hmap[d.iso]=h;});
+  info.forEach(x=>{const o={};const row=M.sched?.[x.m.id]||{};D.forEach(d=>{const c=row[d.iso];if(d.kind!=='closed'&&inWork(x.m,d.iso)&&c&&CAT(c)==='O')o[d.iso]=c;});x.outFix=o;});
   const run=()=>{const th={};D.forEach(d=>{if(isThree(M,d.iso))th[d.iso]=1;});let best=null;for(let t=0;t<S.settings.trials;t++){const r=trial(D,info,S.settings,hmap,th);if(!best||r.cost<best.cost)best=r;}return best;};
   let best=run();
   if(S.settings.auto3===true){let added=0;D.forEach(d=>{if(d.kind==='closed'||M.three[d.iso]||helpOf(M,d.iso))return;const r=S.settings.req[d.kind];const cnt={E:0,M:0,L:0};best.g.forEach(row=>{const c=CAT(row[d.i]);if(c)cnt[c]++;});
@@ -591,7 +592,7 @@ function viewSched(){
   ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">まだ作成していません。希望・有給を入れてから「自動作成」を押してください。</p>'}
   <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span><button data-act="copy">表をコピー</button></div>
   <div class="planner${many?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-  <p class="note" style="margin-top:10px">「ヘルプ」列のマスを押すと、ヘルプに来る人の名前と番を入れられます。白い枠で上に「ヘルプ」と出ている人は、その日は他の店へヘルプに行きます（自分の店は4人で回し、時間はそのまま数えます）。5人出勤になる日は、1人が自動で他店ヘルプになります。ヘルプが入る日はその分だけ他の人が休めるので、入れたら「自動作成」で作り直してください。点線は人が足りない番です。どうしても人が足りない日は、ヘルプ列のマスから「この日を3人回しにする」（早番・中番が長め：早長・中長）も選べます。ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと 平日→土祝→定休日（公休に含む）→休業日（公休に含まない）の順に切り替わります。12月29〜31日は最初から休業日です。</p>`;
+  <p class="note" style="margin-top:10px">「ヘルプ」列のマスを押すと、ヘルプに来る人の名前と番を入れられます。白い枠で上に「ヘルプ」と出ている人は、その日は他の店へヘルプに行きます（時間はそのまま数えます）。他店ヘルプは自動では作りません。依頼が来たら、その人のマスを押して「ヘルプ（早・中・遅）」を選んでください。手で入れたヘルプは「自動作成」で作り直しても残ります。ヘルプが入る日はその分だけ他の人が休めるので、入れたら「自動作成」で作り直してください。点線は人が足りない番です。どうしても人が足りない日は、ヘルプ列のマスから「この日を3人回しにする」（早番・中番が長め：早長・中長）も選べます。ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと 平日→土祝→定休日（公休に含む）→休業日（公休に含まない）の順に切り替わります。12月29〜31日は最初から休業日です。</p>`;
 }
 function viewWish(){
   const M=mon(ym),D=days(ym),st=S.settings,ms=S.members.filter(m=>D.some(d=>act(m,d.iso)));

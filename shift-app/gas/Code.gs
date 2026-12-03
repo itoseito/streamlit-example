@@ -116,7 +116,7 @@ function loadStore(id, pass, create) {
       return { ok: true, rev: 0, data: null, created: true };
     }
     const v = sh.getRange(row, 1, 1, 3).getValues()[0];
-    if (v[1] !== hash_(id, pass)) { Utilities.sleep(1000); return { err: 'pass' }; }
+    if (!passOk_(id, pass, v[1])) { Utilities.sleep(1000); return { err: 'pass' }; }
     return { ok: true, rev: Number(v[2]) || 0, data: readData_(sh, row) || null };
   } finally {
     lock.releaseLock();
@@ -134,7 +134,7 @@ function saveStore(id, pass, json, rev) {
     const row = findRow_(sh, id);
     if (!row) return { err: 'notfound' };
     const v = sh.getRange(row, 1, 1, 3).getValues()[0];
-    if (v[1] !== hash_(id, pass)) { Utilities.sleep(1000); return { err: 'pass' }; }
+    if (!passOk_(id, pass, v[1])) { Utilities.sleep(1000); return { err: 'pass' }; }
     const cur = Number(v[2]) || 0;
     if (Number(rev) !== cur) return { err: 'conflict', rev: cur };
     writeData_(sh, row, json);
@@ -145,9 +145,59 @@ function saveStore(id, pass, json, rev) {
   }
 }
 
+/* ---------- 管理者（全店舗を見られる人） ---------- */
+
+function adminOk_(ap) {
+  const h = PropertiesService.getScriptProperties().getProperty('adminHash');
+  return !!h && h === hash_('__admin__', String(ap || ''));
+}
+// 店舗のパスコード、または管理者パスコードならOK
+function passOk_(id, pass, stored) { return stored === hash_(id, pass) || adminOk_(pass); }
+
+/** 管理者：全店舗の一覧 */
+function adminList(ap) {
+  if (!adminOk_(ap)) { Utilities.sleep(1000); return { err: 'pass' }; }
+  const sh = sheet_();
+  const n = sh.getLastRow();
+  if (n < 2) return { ok: true, stores: [] };
+  const rows = sh.getRange(2, 1, n - 1, 4).getValues().filter(function (r) { return r[0]; });
+  return { ok: true, stores: rows.map(function (r) { return { id: String(r[0]), updated: r[3] ? new Date(r[3]).toISOString() : '' }; }) };
+}
+
+/** 管理者：店舗を作る、またはパスコードを変える */
+function adminSetStore(ap, id, pass) {
+  if (!adminOk_(ap)) { Utilities.sleep(1000); return { err: 'pass' }; }
+  id = norm_(id); pass = String(pass || '');
+  if (!validId_(id)) return { err: 'id' };
+  if (pass.length < 4) return { err: 'pw' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = sheet_();
+    const row = findRow_(sh, id);
+    if (row) { sh.getRange(row, 2).setValue(hash_(id, pass)); return { ok: true, created: false }; }
+    sh.getRange(sh.getLastRow() + 1, 1, 1, 4).setValues([[id, hash_(id, pass), 0, new Date()]]);
+    return { ok: true, created: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** スプレッドシートを開いた時に「シフト管理」メニューを出す */
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('シフト管理').addItem('店舗のパスコードを変える', 'resetPasscode').addToUi();
+  SpreadsheetApp.getUi().createMenu('シフト管理')
+    .addItem('管理者パスコードを決める', 'setAdminPasscode')
+    .addItem('店舗のパスコードを変える', 'resetPasscode')
+    .addToUi();
+}
+
+/** 管理者パスコードを決める（スプレッドシートのメニューから） */
+function setAdminPasscode() {
+  const ui = SpreadsheetApp.getUi();
+  const pass = ui.prompt('管理者パスコード（6文字以上）。これを入れると全店舗を見られます').getResponseText();
+  if (pass.length < 6) { ui.alert('6文字以上にしてください'); return; }
+  PropertiesService.getScriptProperties().setProperty('adminHash', hash_('__admin__', pass));
+  ui.alert('管理者パスコードを決めました');
 }
 
 /** （管理用）店舗のパスコードを変える：スプレッドシートの「シフト管理」メニューから使います */

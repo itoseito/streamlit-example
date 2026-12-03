@@ -482,23 +482,48 @@ async function push(){if(pushing){clearTimeout(pushT);pushT=setTimeout(push,800)
 function storeBar(){const el=document.getElementById('storebar');if(!CLOUD||!STORE){el.hidden=true;return;}el.hidden=false;
   el.innerHTML=`店舗 <b></b><span class="sync" id="sync">保存しました ✓</span><button class="chip" id="reopen">開き直す</button><button class="chip" id="logout">店舗を切り替え</button>`;el.querySelector('b').textContent=STORE.id;
   el.querySelector('#reopen').onclick=()=>{if(dirty&&!confirm('まだ保存されていない変更があります。開き直しますか？'))return;openStore(STORE.id,STORE.pass,false);};
-  el.querySelector('#logout').onclick=()=>{try{localStorage.removeItem(LS+':login');}catch(e){}location.reload();};}
+  el.querySelector('#logout').onclick=()=>{if(STORE.admin){location.reload();return;}try{localStorage.removeItem(LS+':login');}catch(e){}location.reload();};if(STORE.admin){el.querySelector('#logout').textContent='全店舗一覧へ';el.querySelector('b').textContent=STORE.id+'（管理者）';}}
 function loginView(msg){let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.className='login';document.body.appendChild(el);}
   el.innerHTML=`<div class="lg"><h2>シフト作成</h2><p class="note" style="margin:0">お店ごとの「店舗ID」と「パスコード」を入れてください。同じIDとパスコードなら、どのスマホ・PCからでも同じデータが開けます。</p>
   <label>店舗ID（半角英数字）<input id="lgId" autocomplete="username" autocapitalize="off" placeholder="例 shibuya"></label>
   <label>パスコード（4文字以上）<input id="lgPw" type="password" autocomplete="current-password"></label>
-  <div class="row2"><button class="go" id="lgOpen">開く</button></div><p class="note" id="lgMsg" style="margin:0;color:var(--sun)"></p><div id="lgNew"></div></div>`;
+  <div class="row2"><button class="go" id="lgOpen">開く</button></div><p class="note" id="lgMsg" style="margin:0;color:var(--sun)"></p><div id="lgNew"></div>
+  <button class="chip" id="lgAdmin" style="justify-self:start">管理者として全店舗を見る</button></div>`;
   let saved=null;try{saved=JSON.parse(localStorage.getItem(LS+':login')||'null');}catch(e){}
   if(saved){el.querySelector('#lgId').value=saved.id||'';}
   if(msg)el.querySelector('#lgMsg').textContent=msg;
   el.querySelector('#lgOpen').onclick=()=>{const id=el.querySelector('#lgId').value.trim().toLowerCase(),pw=el.querySelector('#lgPw').value;openStore(id,pw,false);};
-  el.querySelector('#lgPw').onkeydown=e=>{if(e.key==='Enter')el.querySelector('#lgOpen').click();};}
-async function openStore(id,pw,create){const el=document.getElementById('login');const msg=t=>{if(el)el.querySelector('#lgMsg').textContent=t;else toast(t);};
+  el.querySelector('#lgPw').onkeydown=e=>{if(e.key==='Enter')el.querySelector('#lgOpen').click();};
+  el.querySelector('#lgAdmin').onclick=()=>adminView();}
+async function adminView(ap){let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.className='login';document.body.appendChild(el);}
+  try{ap=ap||JSON.parse(localStorage.getItem(LS+':admin')||'null');}catch(e){}
+  const box=h=>{el.innerHTML=`<div class="lg" style="max-width:440px;max-height:90vh;overflow:auto">${h}</div>`;return el.firstChild;};
+  if(!ap){const b=box(`<h2>管理者</h2><label>管理者パスコード<input id="apw" type="password"></label><div class="row2"><button class="go" id="aok">全店舗を見る</button><button id="aback">戻る</button></div><p class="note" id="amsg" style="margin:0;color:var(--sun)"></p>`);
+    b.querySelector('#aback').onclick=()=>loginView();b.querySelector('#aok').onclick=async()=>{const v=b.querySelector('#apw').value;b.querySelector('#amsg').textContent='確認中…';let r;try{r=await gs('adminList',v);}catch(e){b.querySelector('#amsg').textContent='通信できませんでした';return;}if(!r.ok){b.querySelector('#amsg').textContent='管理者パスコードが違います（まだ決めていない場合はスプレッドシートの「シフト管理」メニューから決めてください）';return;}try{localStorage.setItem(LS+':admin',JSON.stringify(v));}catch(e){}adminView(v);};return;}
+  const b0=box('<p class="note">読み込み中…</p>');let r;try{r=await gs('adminList',ap);}catch(e){b0.innerHTML='<p class="note">通信できませんでした</p>';return;}
+  if(!r.ok){try{localStorage.removeItem(LS+':admin');}catch(e){}return adminView();}
+  const fmt=t=>{if(!t)return '';const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${pad(d.getMinutes())}`;};
+  const b=box(`<h2>全店舗（${r.stores.length}）</h2><div id="alist" style="display:grid;gap:8px"></div>
+   <h3 style="margin:8px 0 0;font-size:16px">店舗を作る／パスコードを変える</h3><p class="note" style="margin:0">店長さんには、ここで決めた店舗IDとパスコードを伝えるだけでOKです。</p>
+   <label>店舗ID（半角英数字）<input id="nid" autocapitalize="off"></label><label>パスコード（4文字以上）<input id="npw"></label>
+   <div class="row2"><button class="go" id="nok">保存</button><button id="aout">管理者をやめる</button></div><p class="note" id="amsg" style="margin:0;color:var(--sun)"></p>`);
+  const list=b.querySelector('#alist');
+  r.stores.forEach(st=>{const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px';
+    row.innerHTML=`<b style="flex:1"></b><span class="note" style="margin:0"></span><button class="chip">開く</button><button class="chip">パス変更</button>`;
+    row.querySelector('b').textContent=st.id;row.querySelector('span').textContent=fmt(st.updated);
+    const [o,c]=row.querySelectorAll('button');o.onclick=()=>openStore(st.id,ap,false,true);c.onclick=()=>{b.querySelector('#nid').value=st.id;b.querySelector('#npw').focus();};list.appendChild(row);});
+  if(!r.stores.length)list.innerHTML='<p class="note" style="margin:0">まだ店舗がありません</p>';
+  b.querySelector('#aout').onclick=()=>{try{localStorage.removeItem(LS+':admin');}catch(e){}loginView();};
+  b.querySelector('#nok').onclick=async()=>{const id=b.querySelector('#nid').value.trim().toLowerCase(),pw=b.querySelector('#npw').value,m=b.querySelector('#amsg');
+    if(!/^[a-z0-9_-]{2,30}$/.test(id))return m.textContent='店舗IDは半角の英字・数字で2〜30文字にしてください';if(pw.length<4)return m.textContent='パスコードは4文字以上にしてください';
+    m.textContent='保存中…';let q;try{q=await gs('adminSetStore',ap,id,pw);}catch(e){return m.textContent='通信できませんでした';}
+    if(!q.ok)return m.textContent='保存できませんでした';toast(q.created?`${id} を作りました`:`${id} のパスコードを変えました`);adminView(ap);};}
+async function openStore(id,pw,create,asAdmin){const el=document.getElementById('login');const msg=t=>{const m=el&&el.querySelector('#lgMsg');if(m)m.textContent=t;else if(t)toast(t);};
   if(!/^[a-z0-9_-]{2,30}$/.test(id))return msg('店舗IDは半角の英字・数字で2〜30文字にしてください');if(pw.length<4)return msg('パスコードは4文字以上にしてください');
   msg('読み込み中…');let r;try{r=await gs('loadStore',id,pw,create);}catch(e){return msg('通信できませんでした。電波のよい所でもう一度押してください');}
   if(r.err==='notfound'){msg('');const nb=el.querySelector('#lgNew');nb.innerHTML=`<p class="note" style="margin:0 0 8px">「<b></b>」はまだありません。このIDとパスコードで新しいお店を作りますか？</p><button class="go" id="lgCreate" style="width:100%">新しく作る</button>`;nb.querySelector('b').textContent=id;nb.querySelector('#lgCreate').onclick=()=>openStore(id,pw,true);return;}
   if(r.err==='pass')return msg('パスコードが違います');if(!r.ok)return msg('開けませんでした（'+(r.err||'エラー')+'）');
-  STORE={id,pass:pw};REV=r.rev||0;dirty=false;try{localStorage.setItem(LS+':login',JSON.stringify({id,pass:pw}));}catch(e){}
+  STORE={id,pass:pw,admin:!!asAdmin};REV=r.rev||0;dirty=false;if(!asAdmin)try{localStorage.setItem(LS+':login',JSON.stringify({id,pass:pw}));}catch(e){}
   let data=null;try{data=r.data?JSON.parse(r.data):null;}catch(e){}
   if(!data){try{const t=localStorage.getItem(LS);const o=t&&JSON.parse(t);if(r.created&&o&&o.members&&!o.sample&&confirm('この端末に入っているデータを、このお店に引き継ぎますか？'))data=o;}catch(e){}}
   if(el)el.remove();storeBar();start(data,true);if(r.created||!r.data)save();}
@@ -765,7 +790,7 @@ function start(data,cloud){
 }
 addEventListener('pagehide',()=>{if(S){S.lastYm=ym;try{localStorage.setItem(lsKey(),JSON.stringify(S));}catch(e){}if(CLOUD&&STORE&&dirty){clearTimeout(pushT);push();}}});
 window.claude?.hot?.snapshot?.(()=>S);
-if(CLOUD){let sv=null;try{sv=JSON.parse(localStorage.getItem(LS+':login')||'null');}catch(e){}loginView();if(sv&&sv.id&&sv.pass)openStore(sv.id,sv.pass,false);}
+if(CLOUD){let sv=null;try{sv=JSON.parse(localStorage.getItem(LS+':login')||'null');}catch(e){}let ap=null;try{ap=JSON.parse(localStorage.getItem(LS+':admin')||'null');}catch(e){}if(ap)adminView(ap);else{loginView();if(sv&&sv.id&&sv.pass)openStore(sv.id,sv.pass,false);}}
 else window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
 }
 </script>

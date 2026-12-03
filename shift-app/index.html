@@ -76,6 +76,7 @@ main{padding-block:6px 56px}
 .sc .big small{font-size:13px;font-weight:500;color:var(--mute)}
 .sc .bar{height:8px;border-radius:8px;background:var(--off);margin:8px 0 6px;overflow:hidden}
 .sc .bar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--M),var(--LA))}
+.sc .mt .tot{font-weight:700;color:var(--ink)}
 .sc .cn{display:flex;gap:4px;margin-top:8px}
 .sc .cn .p{min-width:0;flex:1;height:22px;font-size:12px;border-radius:7px}
 .sc .mt{font-size:12px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap}
@@ -85,9 +86,10 @@ main{padding-block:6px 56px}
 .planner{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 8px 8px}
 .planner.many{overflow-x:auto}
 table.pl{width:100%;border-collapse:separate;border-spacing:0 3px;table-layout:fixed}
-.pl th{position:sticky;top:0;z-index:2;background:var(--card);font-size:13px;font-weight:700;padding:8px 2px 6px;border-bottom:2px solid var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl th{vertical-align:top;position:sticky;top:0;z-index:2;background:var(--card);font-size:13px;font-weight:700;padding:8px 2px 6px;border-bottom:2px solid var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl th .hc{display:flex;flex-direction:column;gap:2px;margin-top:4px;align-items:center}
 .pl th .hc i{font-style:normal;font-size:11px;font-weight:700;border-radius:6px;padding:1px 0;width:100%;max-width:44px}
+.pl th .hc .c-O{background:var(--line);color:var(--mute)}.pl th .hc .c-P{background:var(--PL,#ffd6e3);color:var(--PLink,#b0466b)}.pl th .hc .c-T{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink,#555)}
 .pl th .hc .c-E{background:var(--E);color:var(--Eink)}.pl th .hc .c-M{background:var(--M);color:var(--Mink)}.pl th .hc .c-L{background:var(--LA);color:var(--LAink)}
 .pl th small{display:block;font-weight:500;color:var(--mute);font-size:11px}
 .pl th.dcol,.pl td.dc{width:64px;text-align:left}
@@ -424,8 +426,8 @@ function cellCode(M,m,d){
 }
 function stats(v,D){
   const M=mon(v),st=S.settings,info=memberInfo(v,D);
-  return info.map(x=>{let h=0,pl=0,off=0,out=0;const cn={E:0,M:0,L:0};D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c))h+=shH(st.shifts[d.kind]?.[baseC(c)]);const ct=CAT(c);if(ct==='O')out++;else if(ct)cn[ct]++;if(c==='PL')pl++;if(c==='OFF'||c==='WOFF')off++;});
-    return {...x,h,plN:pl,off,out,cn,total:h+pl*st.plHours};});
+  return info.map(x=>{let h=0,pl=0,off=0,out=0,nk=0;const cn={E:0,M:0,L:0};D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c))h+=shH(st.shifts[d.kind]?.[baseC(c)]);const ct=CAT(c);if(ct==='O')out++;else if(ct)cn[ct]++;if(c==='PL')pl++;if(c==='OFF'||c==='WOFF'||(c==='C'&&!d.nk&&act(x.m,d.iso)))off++;if(c==='C'&&d.nk&&act(x.m,d.iso))nk++;});
+    return {...x,h,plN:pl,off,nk,restAll:off+pl+nk,out,cn,total:h+pl*st.plHours};});
 }
 
 /* ---------- 保存 ---------- */
@@ -487,12 +489,12 @@ function viewSched(){
         if(w==='OFF'&&c!=='WOFF')warn.push(`${esc(x.m.name)}さん ${d.d}日の休み希望が入っていません`);});});
   }
   const cards=ss.map(x=>{const dv=x.total-x.tgtAll;const cls=Math.abs(dv)<0.05?'good':'bad';const pct=x.tgtAll?Math.min(100,x.total/x.tgtAll*100):0;
-    return `<div class="sc"><b title="${esc(x.m.name)}">${esc(x.m.name)}</b><div class="big">${fmtH(x.total)}<small> / ${fmtH(x.tgtAll)}h</small></div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt"><span class="dv ${cls}">${Math.abs(dv)<0.05?'±0':(dv>0?'+':'')+fmtH(dv)}h</span><span>休み${x.off+closedN(ym)}日</span>${x.plN?`<span>有給${x.plN}</span>`:''}${x.out?`<span>他店ヘルプ${x.out}</span>`:''}</div><div class="cn"><span class="p p-E">早${x.cn.E}</span><span class="p p-M">中${x.cn.M}</span><span class="p p-LA">遅${x.cn.L}</span></div></div>`;}).join('');
+    return `<div class="sc"><b title="${esc(x.m.name)}">${esc(x.m.name)}</b><div class="big">${fmtH(x.total)}<small> / ${fmtH(x.tgtAll)}h</small></div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt"><span class="dv ${cls}">${Math.abs(dv)<0.05?'±0':(dv>0?'+':'')+fmtH(dv)}h</span><span>公休${x.off}日</span>${x.plN?`<span>有給${x.plN}日</span>`:''}${x.nk?`<span>休業${x.nk}日</span>`:''}<span class="tot">休み合計${x.restAll}日</span>${x.out?`<span>他店ヘルプ${x.out}</span>`:''}</div><div class="cn"><span class="p p-E">早${x.cn.E}</span><span class="p p-M">中${x.cn.M}</span><span class="p p-LA">遅${x.cn.L}</span></div></div>`;}).join('');
   {const hd=D.filter(d=>d.kind!=='closed'&&helpOf(M,d.iso));var helpCard=hd.length?`<div class="sc"><b>ヘルプに来る人</b><div class="big">${hd.length}<small> 日・${fmtH(hd.reduce((a,d)=>a+shH(st.shifts[d.kind][helpOf(M,d.iso)]),0))}h</small></div><div class="mt" style="margin-top:6px">${hd.map(d=>`<span class="dv">${d.d}日 ${shortOf(d.kind,helpOf(M,d.iso))}${helpName(M,d.iso)?' '+esc(helpName(M,d.iso))+'さん':''}</span>`).join('')}</div></div>`:'';}
   const many=ss.length>8;
   const lackOf=d=>{if(!M.sched||d.kind==='closed')return null;const r=reqDay(M,d),cnt=cntDay(M,ss,d);const o={};let any=false;['E','M','L'].forEach(c=>{if(cnt[c]<r[c]){o[c]=r[c]-cnt[c];any=true;}});return any?o:null;};
   const anyHelp=true;
-  const head=`<tr><th class="dcol">日付</th>${ss.map(x=>`<th title="${esc(x.m.name)}">${esc(short3(x.m.name))}${M.sched?`<span class="hc"><i class="c-E">早${x.cn.E}</i><i class="c-M">中${x.cn.M}</i><i class="c-L">遅${x.cn.L}</i></span>`:''}</th>`).join('')}${anyHelp?'<th class="hcol" title="押して入力">ヘルプ</th>':''}<th class="ccol">人数</th></tr>`;
+  const head=`<tr><th class="dcol">日付</th>${ss.map(x=>`<th title="${esc(x.m.name)}">${esc(short3(x.m.name))}${M.sched?`<span class="hc"><i class="c-E">早${x.cn.E}</i><i class="c-M">中${x.cn.M}</i><i class="c-L">遅${x.cn.L}</i><i class="c-O">休${x.off}</i>${x.plN?`<i class="c-P">有${x.plN}</i>`:''}<i class="c-T">計${x.restAll}</i></span>`:''}</th>`).join('')}${anyHelp?'<th class="hcol" title="押して入力">ヘルプ</th>':''}<th class="ccol">人数</th></tr>`;
   const body=D.map(d=>{
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length+(anyHelp?1:0)}">${d.nk?'休業日（公休に含まない）':'定休日'}</td><td class="cnt"></td></tr>`;
     const hcode=helpOf(M,d.iso);const cnt={E:0,M:0,L:0};if(CAT(hcode))cnt[CAT(hcode)]++;

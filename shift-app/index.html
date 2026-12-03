@@ -140,6 +140,14 @@ td.cnt .short{background:var(--sun);color:#fff}
 .set input[type=time]{width:7.5em}
 .set textarea{width:100%;min-height:90px;font-size:13px;font-family:ui-monospace,monospace}
 .scroll{overflow-x:auto}
+.login{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}
+.login .lg{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:26px 22px;width:100%;max-width:360px;display:grid;gap:12px}
+.login h2{margin:0;font-size:26px;font-weight:800}
+.login label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.login input{font:inherit;font-size:17px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.login .row2{display:flex;gap:8px;flex-wrap:wrap}.login .row2 button{flex:1}
+.storebar{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-top:4px;flex-wrap:wrap}
+.storebar b{color:var(--ink)}.storebar .sync{font-size:12px}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:14px;z-index:30;max-width:90vw}
 @media(max-width:600px){.mon{font-size:19px}.pl th.dcol,.pl td.dc{width:46px}.pl th.ccol{width:0;display:none}td.cnt{display:none}.p{font-size:12px;height:30px}.sum{grid-template-columns:repeat(2,minmax(0,1fr))}.sc .big{font-size:22px}td.dc s{display:none}}
 </style>
@@ -147,7 +155,7 @@ td.cnt .short{background:var(--sun);color:#fff}
 <div class="band"><div class="wrap">
 <header>
   <div class="hd1">
-    <div><h1>シフト作成<small></small></h1><p class="sub">希望を入れて「自動作成」。マスを押すと手で直せます。</p></div>
+    <div><h1>シフト作成<small></small></h1><p class="sub">希望を入れて「自動作成」。マスを押すと手で直せます。</p><div class="storebar" id="storebar" hidden></div></div>
     <div class="mon"><button class="ic" data-act="prev" aria-label="前の月">‹</button><span id="monLbl"></span><button class="ic" data-act="next" aria-label="次の月">›</button></div>
   </div>
   <div class="ctl">
@@ -458,7 +466,42 @@ function sample(){
 }
 function migrate(s){const st=s.settings;if(st.auto3===undefined)st.auto3=false;if(s.months)Object.values(s.months).forEach(M=>{if(M.three)for(const k in M.three)if(M.three[k]==='auto')delete M.three[k];});['wd','we'].forEach(k=>['E3','M3'].forEach(c=>{if(!st.shifts[k][c])st.shifts[k][c]={...DEF.shifts[k][c]};}));if(!st.shifts.we.LB)st.shifts.we.LB={...DEF.shifts.we.LB};if(!st.ver){st.req.wd.L=Math.max(st.req.wd.L,2);st.req.we.L=Math.max(st.req.we.L,2);st.ver=2;s.months&&Object.values(s.months).forEach(M=>{M.sched=null;M.undo=null;});}return s;}
 function load(){try{const t=localStorage.getItem(LS);if(t){const s=JSON.parse(t);if(s&&s.members&&s.settings)return migrate(s);}}catch(e){}return null;}
-function save(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
+const CLOUD=!!(window.google&&google.script&&google.script.run);
+let STORE=null,REV=0,pushT=0,pushing=false,dirty=false;
+const lsKey=()=>STORE?LS+':'+STORE.id:LS;
+function save(){try{localStorage.setItem(lsKey(),JSON.stringify(S));}catch(e){}if(CLOUD&&STORE){dirty=true;clearTimeout(pushT);pushT=setTimeout(push,1200);setSync('保存中…');}}
+const gs=(fn,...a)=>new Promise((res,rej)=>google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a));
+function setSync(t){const el=document.getElementById('sync');if(el)el.textContent=t;}
+async function push(){if(pushing){clearTimeout(pushT);pushT=setTimeout(push,800);return;}pushing=true;dirty=false;
+  try{const r=await gs('saveStore',STORE.id,STORE.pass,JSON.stringify(S),REV);
+    if(r&&r.ok){REV=r.rev;setSync(dirty?'保存中…':'保存しました ✓');}
+    else if(r&&r.err==='conflict'){setSync('⚠ 他の端末で更新されています');toast('他の端末で更新されています。「開き直す」を押してください');}
+    else{setSync('⚠ 保存できませんでした');}
+  }catch(e){dirty=true;setSync('⚠ 通信できません（あとで自動保存）');clearTimeout(pushT);pushT=setTimeout(push,15000);}
+  pushing=false;}
+function storeBar(){const el=document.getElementById('storebar');if(!CLOUD||!STORE){el.hidden=true;return;}el.hidden=false;
+  el.innerHTML=`店舗 <b></b><span class="sync" id="sync">保存しました ✓</span><button class="chip" id="reopen">開き直す</button><button class="chip" id="logout">店舗を切り替え</button>`;el.querySelector('b').textContent=STORE.id;
+  el.querySelector('#reopen').onclick=()=>{if(dirty&&!confirm('まだ保存されていない変更があります。開き直しますか？'))return;openStore(STORE.id,STORE.pass,false);};
+  el.querySelector('#logout').onclick=()=>{try{localStorage.removeItem(LS+':login');}catch(e){}location.reload();};}
+function loginView(msg){let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.className='login';document.body.appendChild(el);}
+  el.innerHTML=`<div class="lg"><h2>シフト作成</h2><p class="note" style="margin:0">お店ごとの「店舗ID」と「パスコード」を入れてください。同じIDとパスコードなら、どのスマホ・PCからでも同じデータが開けます。</p>
+  <label>店舗ID（半角英数字）<input id="lgId" autocomplete="username" autocapitalize="off" placeholder="例 shibuya"></label>
+  <label>パスコード（4文字以上）<input id="lgPw" type="password" autocomplete="current-password"></label>
+  <div class="row2"><button class="go" id="lgOpen">開く</button></div><p class="note" id="lgMsg" style="margin:0;color:var(--sun)"></p><div id="lgNew"></div></div>`;
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(LS+':login')||'null');}catch(e){}
+  if(saved){el.querySelector('#lgId').value=saved.id||'';}
+  if(msg)el.querySelector('#lgMsg').textContent=msg;
+  el.querySelector('#lgOpen').onclick=()=>{const id=el.querySelector('#lgId').value.trim().toLowerCase(),pw=el.querySelector('#lgPw').value;openStore(id,pw,false);};
+  el.querySelector('#lgPw').onkeydown=e=>{if(e.key==='Enter')el.querySelector('#lgOpen').click();};}
+async function openStore(id,pw,create){const el=document.getElementById('login');const msg=t=>{if(el)el.querySelector('#lgMsg').textContent=t;else toast(t);};
+  if(!/^[a-z0-9_-]{2,30}$/.test(id))return msg('店舗IDは半角の英字・数字で2〜30文字にしてください');if(pw.length<4)return msg('パスコードは4文字以上にしてください');
+  msg('読み込み中…');let r;try{r=await gs('loadStore',id,pw,create);}catch(e){return msg('通信できませんでした。電波のよい所でもう一度押してください');}
+  if(r.err==='notfound'){msg('');const nb=el.querySelector('#lgNew');nb.innerHTML=`<p class="note" style="margin:0 0 8px">「<b></b>」はまだありません。このIDとパスコードで新しいお店を作りますか？</p><button class="go" id="lgCreate" style="width:100%">新しく作る</button>`;nb.querySelector('b').textContent=id;nb.querySelector('#lgCreate').onclick=()=>openStore(id,pw,true);return;}
+  if(r.err==='pass')return msg('パスコードが違います');if(!r.ok)return msg('開けませんでした（'+(r.err||'エラー')+'）');
+  STORE={id,pass:pw};REV=r.rev||0;dirty=false;try{localStorage.setItem(LS+':login',JSON.stringify({id,pass:pw}));}catch(e){}
+  let data=null;try{data=r.data?JSON.parse(r.data):null;}catch(e){}
+  if(!data){try{const t=localStorage.getItem(LS);const o=t&&JSON.parse(t);if(r.created&&o&&o.members&&!o.sample&&confirm('この端末に入っているデータを、このお店に引き継ぎますか？'))data=o;}catch(e){}}
+  if(el)el.remove();storeBar();start(data,true);if(r.created||!r.data)save();}
 function toast(t){const el=document.getElementById('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2600);}
 
 /* ---------- 描画 ---------- */
@@ -712,16 +755,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop();});
 addEventListener('scroll',()=>{if(!pop.hidden&&Math.abs(scrollY-(pop._y||0))>80)closePop();},{passive:true});
 
 
-function start(data){
-  S=(data&&data.members)?migrate(data):(load()||sample());
+function start(data,cloud){
+  S=(data&&data.members)?migrate(data):cloud?sample():(load()||sample());
   if(S.sample&&S.sv!==2)S=sample();
   ym=S.sample?SAMPLE_YM:(()=>{const n=new Date();const d=new Date(n.getFullYear(),n.getMonth()+1,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;})();
   if(S.lastYm&&!S.sample)ym=S.lastYm;
   mon(ym);
   if(S.sample&&!S.months[SAMPLE_YM]?.sched){render();generate();}else render();
 }
-addEventListener('pagehide',()=>{if(S){S.lastYm=ym;save();}});
+addEventListener('pagehide',()=>{if(S){S.lastYm=ym;try{localStorage.setItem(lsKey(),JSON.stringify(S));}catch(e){}if(CLOUD&&STORE&&dirty){clearTimeout(pushT);push();}}});
 window.claude?.hot?.snapshot?.(()=>S);
-window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
+if(CLOUD){let sv=null;try{sv=JSON.parse(localStorage.getItem(LS+':login')||'null');}catch(e){}loginView();if(sv&&sv.id&&sv.pass)openStore(sv.id,sv.pass,false);}
+else window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
 }
 </script>

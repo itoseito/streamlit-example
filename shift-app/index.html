@@ -649,7 +649,7 @@ function viewWish(){
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ms.length}">${d.nk?'年末年始休み（公休に含まない）':'定休日'}</td></tr>`;
     return `<tr class="${rowCls(d)}">${dayCell(d)}${ms.map(m=>{if(inRet(m,d.iso))return '<td><span class="p p-PL">有給消化</span></td>';if(inTail(m,d.iso))return '<td><span class="p p-ROFF">休</span></td>';if(!inWork(m,d.iso))return '<td><span class="p p-X">在籍外</span></td>';const c=(M.wishes[m.id]||{})[d.iso]||'';
       return `<td class="c" data-act="wcell" data-m="${m.id}" data-d="${d.iso}"><span class="p p-${c?P[c]:'N'}">${c?WSHORT[c]:'＋'}</span></td>`;}).join('')}</tr>`;}).join('');
-  return `<p class="note">マスを押して選びます。休み希望は1人${st.offWish}日まで（ほかの人と同じ日は不可）、早番・遅番希望は合わせて${st.shiftWish}つまで、有給は制限なし。</p>
+  return `<p class="note">マスを押して選びます。休み希望は1人${st.offWish}日まで（同じ日は2人まで。2人重なった日はヘルプか3人回しにします）、早番・遅番希望は合わせて${st.shiftWish}つまで、有給は制限なし。</p>
   <div class="sum">${cards}</div>
   <div class="planner${ms.length>8?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
   <p class="note" style="margin-top:10px">希望を変えたら「自動作成」で作り直してください（手で直した分は上書きされます。「元に戻す」で1回前に戻せます）。</p>`;
@@ -713,7 +713,7 @@ function viewHelp(){
     <li><b>退職で有給を使い切る人</b>：「残りの有給」の日数を入れると、最終出勤日のあとに有給消化 → 残りの休み、の順に自動で入り、退職日も自動で決まります</li></ul>`)}
   ${sec('wish',4,'希望・有給を入れる',`<p><kbd>希望・有給</kbd> タブで、その人のその日のマスを押して選びます。</p>
     <ul style="margin-top:8px">
-    <li><b>休み希望</b>：1人 月${S.settings.offWish}日まで。公休の中から選ぶ日です（休みが増えるわけではありません）。同じ日に2人は入れられません</li>
+    <li><b>休み希望</b>：1人 月${S.settings.offWish}日まで。公休の中から選ぶ日です（休みが増えるわけではありません）。同じ日に入れられるのは<b>2人まで</b>。2人重なった日はヘルプか3人回しで回すので、店長が決めてください</li>
     <li><b>早番・遅番の希望</b>：合計で月${S.settings.shiftWish}回まで</li>
     <li><b>有給</b>：${S.settings.plHours}h として時間に数えます</li>
     <li>希望はなくてもOK（出さない人がいても大丈夫）</li></ul>`)}
@@ -841,14 +841,14 @@ function wishMenu(el,mid,iso){
   const M=mon(ym),d=days(ym).find(z=>z.iso===iso),m=S.members.find(z=>z.id===mid),st=S.settings;
   const w=M.wishes[mid]||{},cur=w[iso]||'';const v=Object.entries(w).filter(([k])=>k.startsWith(ym)&&k!==iso&&inWork(m,k)).map(([,x])=>x);
   const offN=v.filter(x=>x==='OFF').length,shN=v.filter(x=>x==='E'||x==='L').length;
-  const other=S.members.find(o=>o.id!==mid&&M.wishes[o.id]?.[iso]==='OFF');
+  const others=S.members.filter(o=>o.id!==mid&&M.wishes[o.id]?.[iso]==='OFF');
   const set=c=>{const ww=(M.wishes[mid]=M.wishes[mid]||{});if(c)ww[iso]=c;else delete ww[iso];
     if(M.sched?.[mid]&&(c==='PL'||cur==='PL'||c==='NY'||cur==='NY'))delete M.sched[mid][iso];save();render();};
-  const offDis=offN>=st.offWish?`${st.offWish}日まで`:other?`${other.name}さんが希望済み`:'';
+  const offDis=offN>=st.offWish?`${st.offWish}日まで`:others.length>=2?`${others.map(o=>o.name).join('・')}さんが希望済み（2人まで）`:'';
   const shDis=shN>=st.shiftWish?`合計${st.shiftWish}つまで`:'';
   const earlyN=S.members.filter(o=>o.id!==mid&&M.wishes[o.id]?.[iso]==='E').length;const eDis=shDis||(earlyN>=st.req[d.kind].E?`この日は早番${st.req[d.kind].E}人だけ`:'');const lDis=shDis;
   openPop(el,`${m.name}さん ${d.d}日(${WD[d.wd]})`,[
-    {t:'休み希望',col:'var(--off)',dis:!!offDis,note:offDis||`残り${st.offWish-offN}`,fn:()=>set('OFF')},
+    {t:'休み希望',col:'var(--off)',dis:!!offDis,note:offDis||`残り${st.offWish-offN}`+(others.length?`・${others[0].name}さんと重なる`:''),fn:()=>set('OFF')},
     {t:'早番希望',col:'var(--E)',dis:!!eDis,note:eDis||`残り${st.shiftWish-shN}`,fn:()=>set('E')},
     {t:'遅番希望',col:'var(--LA)',dis:!!lDis,note:lDis||`残り${st.shiftWish-shN}`,fn:()=>set('L')},
     {t:'有給',col:'var(--PL)',fn:()=>set('PL')},

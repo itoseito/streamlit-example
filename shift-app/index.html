@@ -481,9 +481,10 @@ async function push(){if(pushing){clearTimeout(pushT);pushT=setTimeout(push,800)
   }catch(e){dirty=true;setSync('⚠ 通信できません（あとで自動保存）');clearTimeout(pushT);pushT=setTimeout(push,15000);}
   pushing=false;}
 function storeBar(){const el=document.getElementById('storebar');if(!CLOUD||!STORE){el.hidden=true;return;}el.hidden=false;
-  el.innerHTML=`店舗 <b></b><span class="sync" id="sync">保存しました ✓</span><button class="chip" id="reopen">開き直す</button><button class="chip" id="logout">店舗を切り替え</button>`;el.querySelector('b').textContent=STORE.id;
+  el.innerHTML=`店舗 <b></b><span class="sync" id="sync">保存しました ✓</span><button class="chip" id="reopen">開き直す</button><button class="chip" id="toList" hidden>全店舗一覧へ</button><button class="chip" id="logout">ログアウト</button>`;el.querySelector('b').textContent=STORE.id;
   el.querySelector('#reopen').onclick=()=>{if(dirty&&!confirm('まだ保存されていない変更があります。開き直しますか？'))return;openStore(STORE.id,STORE.pass,false);};
-  el.querySelector('#logout').onclick=()=>{if(STORE.admin){location.reload();return;}try{localStorage.removeItem(LS+':login');}catch(e){}location.reload();};if(STORE.admin){el.querySelector('#logout').textContent='全店舗一覧へ';el.querySelector('b').textContent=STORE.id+'（管理者）';}}
+  el.querySelector('#logout').onclick=()=>{if(dirty&&!confirm('まだ保存されていない変更があります。ログアウトしますか？'))return;try{localStorage.removeItem(LS+':login');localStorage.removeItem(LS+':admin');}catch(e){}location.reload();};
+  if(STORE.admin){const t=el.querySelector('#toList');t.hidden=false;t.onclick=()=>{if(dirty&&!confirm('まだ保存されていない変更があります。一覧に戻りますか？'))return;location.reload();};el.querySelector('b').textContent=STORE.id+'（管理者）';}}
 function loginView(msg){let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.className='login';document.body.appendChild(el);}
   el.innerHTML=`<div class="lg"><h2>シフト作成</h2><p class="note" style="margin:0">お店ごとの「店舗ID」と「パスコード」を入れてください。同じIDとパスコードなら、どのスマホ・PCからでも同じデータが開けます。</p>
   <p class="note" style="margin:0">はじめての人は、好きな店舗IDとパスコードを決めて「新しく作る」を押してください。</p>

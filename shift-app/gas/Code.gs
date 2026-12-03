@@ -158,8 +158,10 @@ function saveStore(id, pass, json, rev) {
 
 function adminOk_(ap) {
   ap = String(ap || '');
-  if (ADMIN_PASS && ADMIN_PASS.length >= 6 && ap === ADMIN_PASS) return true;
-  const h = PropertiesService.getScriptProperties().getProperty('adminHash');
+  const p = PropertiesService.getScriptProperties();
+  // アプリで管理者パスコードを変えた後は、上の ADMIN_PASS は使わない
+  if (ADMIN_PASS && ADMIN_PASS.length >= 6 && !p.getProperty('adminFromApp') && ap === ADMIN_PASS) return true;
+  const h = p.getProperty('adminHash');
   return !!h && h === hash_('__admin__', ap);
 }
 // 店舗のパスコード、または管理者パスコードならOK
@@ -194,6 +196,37 @@ function adminSetStore(ap, id, pass) {
   }
 }
 
+/** 店長：自分のお店のパスコードを変える（今のパスコードが必要） */
+function changePass(id, pass, newPass) {
+  id = norm_(id); pass = String(pass || ''); newPass = String(newPass || '');
+  if (!validId_(id)) return { err: 'id' };
+  if (newPass.length < 4) return { err: 'pw' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = sheet_();
+    const row = findRow_(sh, id);
+    if (!row) return { err: 'notfound' };
+    const v = sh.getRange(row, 1, 1, 2).getValues()[0];
+    if (!passOk_(id, pass, v[1])) { Utilities.sleep(1000); return { err: 'pass' }; }
+    sh.getRange(row, 2).setValue(hash_(id, newPass));
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** 管理者：管理者パスコードを変える */
+function adminChangePass(ap, newAp) {
+  if (!adminOk_(ap)) { Utilities.sleep(1000); return { err: 'pass' }; }
+  newAp = String(newAp || '');
+  if (newAp.length < 6) return { err: 'pw' };
+  const p = PropertiesService.getScriptProperties();
+  p.setProperty('adminHash', hash_('__admin__', newAp));
+  p.setProperty('adminFromApp', '1');
+  return { ok: true };
+}
+
 /** スプレッドシートを開いた時に「シフト管理」メニューを出す */
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('シフト管理')
@@ -208,6 +241,7 @@ function setAdminPasscode() {
   const pass = ui.prompt('管理者パスコード（6文字以上）。これを入れると全店舗を見られます').getResponseText();
   if (pass.length < 6) { ui.alert('6文字以上にしてください'); return; }
   PropertiesService.getScriptProperties().setProperty('adminHash', hash_('__admin__', pass));
+  PropertiesService.getScriptProperties().setProperty('adminFromApp', '1');
   ui.alert('管理者パスコードを決めました');
 }
 

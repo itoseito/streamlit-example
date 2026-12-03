@@ -234,7 +234,7 @@ const shortOf=(k,c)=>c&&c[0]==='>'?shortOf(k,baseC(c)):parseT(c)?hm(parseT(c).s)
 const nameOf=(k,c)=>c&&c[0]==='>'?'他店へヘルプ '+nameOf(k,baseC(c)):parseT(c)?`${NAME[parseT(c).cat]}（時間指定）`:CAT(c)==='L'?`遅番(${lateH(k,c)}時)`:NAME[c];
 const SHORT={E3:'早長',M3:'中長',E:'早',M:'中',LA:'遅13',LB:'遅14',L:'遅',OFF:'休',WOFF:'希休',PL:'有給',ROFF:'休',X:'在籍外',C:'－'};
 const WSHORT={OFF:'休希',E:'早希',L:'遅希',PL:'有給'};
-const KIND={wd:'平日',we:'土曜・祝日',closed:'定休日',closedX:'休業日（公休に含まない）'};
+const KIND={wd:'平日',we:'土曜・祝日',closed:'定休日',closedX:'年末年始休み（公休に含まない）'};
 const autoSt=(iso,wd,hol)=>/-12-(29|30|31)$/.test(iso)?'closedX':wd===0?'closed':(wd===6||hol)?'we':'wd';
 const parseT=c=>{const b=baseC(c);if(!b||!b.startsWith('T|'))return null;const a=b.split('|');return {cat:a[1],s:a[2],e:a[3],b:+a[4]||0,hol:a[5]==='H'};};
 const isHol=c=>!!parseT(c)?.hol;
@@ -584,7 +584,7 @@ function renderLegend(){
   const lg=(c,label,pre,x)=>`<span><b class="p p-${c}" style="min-width:3em;height:24px">${label}</b>${pre}${esc(x.s)}–${esc(x.e)}・${fmtH(shH(x))}h</span>`;
   $('legend').innerHTML=[lg('E','早','',sh.wd.E),lg('M','中','平日 ',sh.wd.M),lg('LA',shortOf('wd','LA'),'',sh.wd.LA),lg('LB',shortOf('wd','LB'),'',sh.wd.LB),lg('M','中','土祝 ',sh.we.M),lg('L',shortOf('we','L'),'土祝 ',sh.we.L),lg('LB',shortOf('we','LB'),'土祝 調整用 ',sh.we.LB)].join('')+`<span><b class="p p-E3" style="min-width:3em;height:24px">早長</b><b class="p p-M3" style="min-width:3em;height:24px">中長</b>3人回し 平日 ${esc(sh.wd.E3.s)}–${esc(sh.wd.E3.e)}／${esc(sh.wd.M3.s)}–${esc(sh.wd.M3.e)}・土祝 ${esc(sh.we.E3.s)}–${esc(sh.we.E3.e)}／${esc(sh.we.M3.s)}–${esc(sh.we.M3.e)}</span>`+`<span><b class="p p-PL" style="min-width:3em;height:24px">有給</b>${fmtH(S.settings.plHours)}h換算</span>`;
 }
-function dayCell(d){return `<td class="dc" data-act="day" data-d="${d.iso}" title="${esc(d.hol||KIND[d.kind])}（押すと平日/土祝/定休を切替）"><b>${d.d}</b><i>${WD[d.wd]}</i>${isThree(mon(ym),d.iso)?'<em>3人回し</em>':''}${d.ov?'<s>変更</s>':d.hol?`<s>${esc(d.hol)}</s>`:''}</td>`;}
+function dayCell(d){return `<td class="dc" data-act="day" data-d="${d.iso}" title="${esc(d.hol||KIND[d.st]||KIND[d.kind])}（押すと日の種類を選べます）"><b>${d.d}</b><i>${WD[d.wd]}</i>${isThree(mon(ym),d.iso)?'<em>3人回し</em>':''}${d.ov?'<s>変更</s>':d.hol?`<s>${esc(d.hol)}</s>`:''}</td>`;}
 function rowCls(d){return `w${d.wd} k-${d.kind}${d.hol?' hol':''}${d.kind==='closed'?' closed':''}`;}
 const short3=n=>{const a=[...String(n)];return a.length>4?a.slice(0,4).join(''):n;};
 function viewSched(){
@@ -609,14 +609,14 @@ function viewSched(){
         if(w==='OFF'&&c!=='WOFF')warn.push(`${esc(x.m.name)}さん ${d.d}日の休み希望が入っていません`);});});
   }
   const cards=ss.map(x=>{const dv=x.total-x.tgtAll;const cls=Math.abs(dv)<0.05?'good':'bad';const pct=x.tgtAll?Math.min(100,x.total/x.tgtAll*100):0;
-    return `<div class="sc"><b title="${esc(x.m.name)}">${esc(x.m.name)}</b><div class="big">${fmtH(x.total)}<small> / ${fmtH(x.tgtAll)}h</small></div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt"><span class="dv ${cls}">${Math.abs(dv)<0.05?'±0':(dv>0?'+':'')+fmtH(dv)}h</span><span>出勤${x.cn.E+x.cn.M+x.cn.L+x.out}日</span><span>公休${x.off}日</span>${x.plN?`<span>有給${x.plN}日</span>`:''}${x.plN?`<span class="tot">公休＋有給 ${x.restAll}日</span>`:''}${x.nk?`<span>（別に休業日${x.nk}日）</span>`:''}${x.out?`<span>他店ヘルプ${x.out}</span>`:''}${x.hw?`<span class="tot">休日出勤${x.hw}日（${fmtH(x.hwh)}h・目標外）</span>`:''}</div><div class="cn"><span class="p p-E">早${x.cn.E}</span><span class="p p-M">中${x.cn.M}</span><span class="p p-LA">遅${x.cn.L}</span></div></div>`;}).join('');
+    return `<div class="sc"><b title="${esc(x.m.name)}">${esc(x.m.name)}</b><div class="big">${fmtH(x.total)}<small> / ${fmtH(x.tgtAll)}h</small></div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt"><span class="dv ${cls}">${Math.abs(dv)<0.05?'±0':(dv>0?'+':'')+fmtH(dv)}h</span><span>出勤${x.cn.E+x.cn.M+x.cn.L+x.out}日</span><span>公休${x.off}日</span>${x.plN?`<span>有給${x.plN}日</span>`:''}${x.plN?`<span class="tot">公休＋有給 ${x.restAll}日</span>`:''}${x.nk?`<span>（別に年末年始休み${x.nk}日）</span>`:''}${x.out?`<span>他店ヘルプ${x.out}</span>`:''}${x.hw?`<span class="tot">休日出勤${x.hw}日（${fmtH(x.hwh)}h・目標外）</span>`:''}</div><div class="cn"><span class="p p-E">早${x.cn.E}</span><span class="p p-M">中${x.cn.M}</span><span class="p p-LA">遅${x.cn.L}</span></div></div>`;}).join('');
   {const hd=D.filter(d=>d.kind!=='closed'&&helpOf(M,d.iso));var helpCard=hd.length?`<div class="sc"><b>ヘルプに来る人</b><div class="big">${hd.length}<small> 日・${fmtH(hd.reduce((a,d)=>a+shH(shiftOf(d.kind,helpOf(M,d.iso))),0))}h</small></div><div class="mt" style="margin-top:6px">${hd.map(d=>`<span class="dv">${d.d}日 ${shortOf(d.kind,helpOf(M,d.iso))}${helpName(M,d.iso)?' '+esc(helpName(M,d.iso))+'さん':''}</span>`).join('')}</div></div>`:'';}
   const many=ss.length>8;
   const lackOf=d=>{if(!M.sched||d.kind==='closed')return null;const r=reqDay(M,d),cnt=cntDay(M,ss,d);const o={};let any=false;['E','M','L'].forEach(c=>{if(cnt[c]<r[c]){o[c]=r[c]-cnt[c];any=true;}});return any?o:null;};
   const anyHelp=true;
   const head=`<tr><th class="dcol">日付</th>${ss.map(x=>`<th title="${esc(x.m.name)}">${esc(short3(x.m.name))}${M.sched?`<span class="hc"><i class="c-E">早${x.cn.E}</i><i class="c-M">中${x.cn.M}</i><i class="c-L">遅${x.cn.L}</i><i class="c-O">休${x.off}</i>${x.plN?`<i class="c-P">有${x.plN}</i><i class="c-T">計${x.restAll}</i>`:''}</span>`:''}</th>`).join('')}${anyHelp?'<th class="hcol" title="押して入力">ヘルプ</th>':''}<th class="ccol">人数</th></tr>`;
   const body=D.map(d=>{
-    if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length+(anyHelp?1:0)}">${d.nk?'休業日（公休に含まない）':'定休日'}</td><td class="cnt"></td></tr>`;
+    if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length+(anyHelp?1:0)}">${d.nk?'年末年始休み（公休に含まない）':'定休日'}</td><td class="cnt"></td></tr>`;
     const hcode=helpOf(M,d.iso);const cnt={E:0,M:0,L:0};if(CAT(hcode))cnt[CAT(hcode)]++;
     const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(inRet(x.m,d.iso)?'PL':inTail(x.m,d.iso)?'ROFF':inWork(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=inWork(x.m,d.iso)?w[d.iso]:undefined;
       if(CAT(c))cnt[CAT(c)]++;
@@ -631,7 +631,7 @@ function viewSched(){
   ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">まだ作成していません。希望・有給を入れてから「自動作成」を押してください。</p>'}
   <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span><button data-act="copy">表をコピー</button></div>
   <div class="planner${many?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-  <p class="note" style="margin-top:10px">「ヘルプ」列のマスを押すと、ヘルプに来る人の名前と番を入れられます。白い枠で上に「ヘルプ」と出ている人は、その日は他の店へヘルプに行きます（時間はそのまま数えます）。他店ヘルプは自動では作りません。依頼が来たら、その人のマスを押して「ヘルプ（早・中・遅）」を選んでください。手で入れたヘルプは「自動作成」で作り直しても残ります。ヘルプが入る日はその分だけ他の人が休めるので、入れたら「自動作成」で作り直してください。点線は人が足りない番です。どうしても人が足りない日は、ヘルプ列のマスから「この日を3人回しにする」（早番・中番が長め：早長・中長）も選べます。ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと 平日→土祝→定休日（公休に含む）→休業日（公休に含まない）の順に切り替わります。12月29〜31日は最初から休業日です。</p>`;
+  <p class="note" style="margin-top:10px">「ヘルプ」列のマスを押すと、ヘルプに来る人の名前と番を入れられます。白い枠で上に「ヘルプ」と出ている人は、その日は他の店へヘルプに行きます（時間はそのまま数えます）。他店ヘルプは自動では作りません。依頼が来たら、その人のマスを押して「ヘルプ（早・中・遅）」を選んでください。手で入れたヘルプは「自動作成」で作り直しても残ります。ヘルプが入る日はその分だけ他の人が休めるので、入れたら「自動作成」で作り直してください。点線は人が足りない番です。どうしても人が足りない日は、ヘルプ列のマスから「この日を3人回しにする」（早番・中番が長め：早長・中長）も選べます。ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと、その日を 平日／土曜・祝日／定休日（公休に含む）／年末年始休み（公休に含まない）から選べます。12月29〜31日は最初から年末年始休みです。</p>`;
 }
 function viewWish(){
   const M=mon(ym),D=days(ym),st=S.settings,ms=S.members.filter(m=>D.some(d=>act(m,d.iso)));
@@ -641,7 +641,7 @@ function viewWish(){
   const head=`<tr><th class="dcol">日付</th>${ms.map(m=>`<th title="${esc(m.name)}">${esc(short3(m.name))}</th>`).join('')}</tr>`;
   const P={OFF:'WOFF',E:'E',L:'LA',PL:'PL'};
   const body=D.map(d=>{
-    if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ms.length}">${d.nk?'休業日（公休に含まない）':'定休日'}</td></tr>`;
+    if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ms.length}">${d.nk?'年末年始休み（公休に含まない）':'定休日'}</td></tr>`;
     return `<tr class="${rowCls(d)}">${dayCell(d)}${ms.map(m=>{if(inRet(m,d.iso))return '<td><span class="p p-PL">有給消化</span></td>';if(inTail(m,d.iso))return '<td><span class="p p-ROFF">休</span></td>';if(!inWork(m,d.iso))return '<td><span class="p p-X">在籍外</span></td>';const c=(M.wishes[m.id]||{})[d.iso]||'';
       return `<td class="c" data-act="wcell" data-m="${m.id}" data-d="${d.iso}"><span class="p p-${c?P[c]:'N'}">${c?WSHORT[c]:'＋'}</span></td>`;}).join('')}</tr>`;}).join('');
   return `<p class="note">マスを押して選びます。休み希望は1人${st.offWish}日まで（ほかの人と同じ日は不可）、早番・遅番希望は合わせて${st.shiftWish}つまで、有給は制限なし。</p>
@@ -679,7 +679,7 @@ function viewMem(){
   const cards=S.members.map((m,k)=>`<div class="card"><div class="hd"><input value="${esc(m.name)}" data-in="name" data-m="${m.id}" aria-label="名前"><button class="ic" data-act="up" data-m="${m.id}" aria-label="上へ" ${k?'':'disabled'}>↑</button><button class="ic" data-act="down" data-m="${m.id}" aria-label="下へ" ${k<S.members.length-1?'':'disabled'}>↓</button><button data-act="del" data-m="${m.id}">${delArm===m.id?'本当に削除':'削除'}</button></div>
     <label class="lbl" for="note-${m.id}">休みの取り方・シフトの特徴</label><textarea id="note-${m.id}" data-in="note" data-m="${m.id}" placeholder="例: 日曜に続けて月曜も休みたい / 水曜休みが好き / 遅番が好き">${esc(m.note)}</textarea>
     <div id="chips-${m.id}">${chipsHtml(m)}</div>
-    <div class="meta"><div class="dt"><label class="f">入社日（この日から出勤） <input type="date" value="${esc(m.start)}" data-in="start" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="start" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">最終出勤日（この日まで） <input type="date" value="${esc(m.end)}" data-in="end" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="end" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">残りの有給 <input type="number" id="pl-${m.id}" min="0" max="60" step="1" value="${esc(m.plLeft??'')}" placeholder="—" data-in="plLeft" data-m="${m.id}"> 日</label><span class="note" style="margin:0">入れると退職日を自動で決めます</span></div><div class="dt"><label class="f">有給消化の最後の日（このあと残りの公休を入れて退職日が決まります） <input type="date" id="le-${m.id}" value="${esc(m.leaveEnd||'')}" data-in="leaveEnd" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="leaveEnd" data-m="${m.id}">消す</button></div><p class="note" style="margin:0">最終出勤日の翌日から退職日までの営業日は、すべて有給（消化）になります。日曜・休業日は数えません。残りの有給を入れると、その日数だけ営業日を数えた日が退職日になります（例：16日が最終出勤で残り2日なら、17日・18日が有給で18日が退職日）。退職日は直接どの日にでも変えられます。</p><p class="note" id="ten-${m.id}" style="margin:0">${tenure(m)}</p><label class="f">個別の目標 <input type="number" step="0.5" min="0" value="${esc(m.target)}" placeholder="共通" data-in="target" data-m="${m.id}"> h</label></div></div>`).join('');
+    <div class="meta"><div class="dt"><label class="f">入社日（この日から出勤） <input type="date" value="${esc(m.start)}" data-in="start" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="start" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">最終出勤日（この日まで） <input type="date" value="${esc(m.end)}" data-in="end" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="end" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">残りの有給 <input type="number" id="pl-${m.id}" min="0" max="60" step="1" value="${esc(m.plLeft??'')}" placeholder="—" data-in="plLeft" data-m="${m.id}"> 日</label><span class="note" style="margin:0">入れると退職日を自動で決めます</span></div><div class="dt"><label class="f">有給消化の最後の日（このあと残りの公休を入れて退職日が決まります） <input type="date" id="le-${m.id}" value="${esc(m.leaveEnd||'')}" data-in="leaveEnd" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="leaveEnd" data-m="${m.id}">消す</button></div><p class="note" style="margin:0">最終出勤日の翌日から退職日までの営業日は、すべて有給（消化）になります。日曜・年末年始休みは数えません。残りの有給を入れると、その日数だけ営業日を数えた日が退職日になります（例：16日が最終出勤で残り2日なら、17日・18日が有給で18日が退職日）。退職日は直接どの日にでも変えられます。</p><p class="note" id="ten-${m.id}" style="margin:0">${tenure(m)}</p><label class="f">個別の目標 <input type="number" step="0.5" min="0" value="${esc(m.target)}" placeholder="共通" data-in="target" data-m="${m.id}"> h</label></div></div>`).join('');
   return `<div class="row"><b>${S.members.length}人</b><button class="go" data-act="add">＋ メンバー追加</button><span class="note" style="margin:0">文章を書くと自動で読み取ります。読み取り結果はボタンで直せます。入れ替わりは「入社・異動日」「最終日」で、その月の途中から・途中までの人も作れます。</span></div><div class="cards">${cards}</div>`;
 }
 function viewHelp(){
@@ -729,7 +729,7 @@ function viewHelp(){
     <li><p>早番・中番・遅番・休み・有給・他店ヘルプから選ぶ</p></li>
     <li><p>時間がふつうと違う時は、一番上の <b>「時間を手入力」</b> で番・始まり・終わり・休憩を入れて <kbd>この時間にする</kbd></p></li></ol>
     <p style="margin-top:8px">休みの日に出てもらった時は、手入力で <b>「休日出勤」</b> にチェック。マスにピンクの枠と「休日出勤」が付き、時間は<b>目標（例 160h）とは別</b>に数えます（上のカードに「休日出勤◯日」と出ます）。</p>
-    <div class="tip"><b>手入力した時間</b>と<b>他店ヘルプ</b>は、<kbd>自動作成</kbd> で作り直しても消えずに残ります。<br>日付を押すと「平日 → 土祝 → 定休日 → 休業日」と日の種類を切り替えられます。</div>`)}
+    <div class="tip"><b>手入力した時間</b>と<b>他店ヘルプ</b>は、<kbd>自動作成</kbd> で作り直しても消えずに残ります。<br><b>日付を押す</b>と、その日を「平日／土曜・祝日／定休日（公休に入る）／<b>年末年始休み</b>（公休に入らない）」から選べます。</div>`)}
   ${sec('help',7,'ヘルプ（来る・行く）',`<dl>
     <dt>🙋 ヘルプが来る時</dt><dd>右はしの <kbd>ヘルプ</kbd> 列のマスを押す → 名前を入れて番を選ぶ（時間の手入力もOK）→ <kbd>自動作成</kbd> で作り直すと、その分ほかの人が休めます</dd>
     <dt>🏃 ヘルプに行く時</dt><dd>依頼が来たら、その人のマスを押して「他店へヘルプ」を選ぶ。自動では作りません</dd>
@@ -740,7 +740,7 @@ function viewHelp(){
     <li>早番・中番・遅番の回数が<b>人によって偏らない</b>ようにする</li>
     <li>連続勤務は${S.settings.maxStreak}日まで。休み希望・早番/遅番希望を優先</li>
     <li>土祝の遅番は、${lateH('we','LB')}時始まりは<b>1人まで</b></li>
-    <li>12/29〜31 は休業日（公休には入りません）</li></ul>`)}
+    <li>12/29〜31 は最初から <b>年末年始休み</b>（公休には入りません）。ほかの日も、日付を押して「年末年始休み」を選べます</li></ul>`)}
   ${sec('faq',9,'困ったとき',`<dl>
     <dt>時間が「+0.5h」ずれる</dt><dd>中番だけ実働が半端（9.5h）なのが原因です。<kbd>自動作成</kbd> をもう一度押すか、その人の遅番の時間を1つ変えると合います</dd>
     <dt>「人が足りない」と出る</dt><dd>休み希望が重なっていないか確認。ダメならヘルプ列でヘルプを入れるか、3人回しにします</dd>
@@ -874,10 +874,10 @@ document.addEventListener('click',e=>{
     case 'jump':document.getElementById(t.dataset.id)?.scrollIntoView({behavior:'smooth',block:'start'});break;
     case 'hcell':e.stopPropagation();helpMenu(t,t.dataset.d);break;
     case 'wcell':e.stopPropagation();wishMenu(t,mid,t.dataset.d);break;
-    case 'day':{const d=days(ym).find(z=>z.iso===t.dataset.d);const order=['wd','we','closed','closedX'];
-      const auto=autoSt(d.iso,d.wd,d.hol);const nx=order[(order.indexOf(d.st)+1)%4];
-      if(nx===auto)delete M.over[d.iso];else M.over[d.iso]=nx;
-      save();render();toast(`${d.d}日を「${KIND[M.over[d.iso]||auto]}」にしました。作り直すと反映されます`);break;}
+    case 'day':{e.stopPropagation();const d=days(ym).find(z=>z.iso===t.dataset.d);const auto=autoSt(d.iso,d.wd,d.hol);
+      const setSt=nx=>{if(nx===auto)delete M.over[d.iso];else M.over[d.iso]=nx;save();render();toast(`${d.d}日を「${KIND[nx]}」にしました。「自動作成」で作り直すと反映されます`);};
+      const col={wd:'var(--card)',we:'var(--LA)',closed:'var(--off)',closedX:'var(--PL)'};
+      openPop(t,`${d.d}日(${WD[d.wd]}) この日の種類`,['wd','we','closed','closedX'].map(k=>({t:(d.st===k?'✓ ':'')+KIND[k],note:k===auto?'いつもの':'',col:col[k],fn:()=>setSt(k)})));break;}
     case 'copy':copyText(tsv(),'コピーしました。Excelやスプレッドシートに貼り付けできます');break;
     case 'clearSample':S={v:1,members:[],settings:S.settings,months:{},lastTarget:174};mon(ym);save();tab='mem';render();toast('サンプルを消しました。メンバーを追加してください');break;
     case 'add':S.members.push({id:uid(),name:`メンバー${S.members.length+1}`,note:'',pref:parseNote(''),start:'',end:'',target:''});S.sample=false;save();render();break;

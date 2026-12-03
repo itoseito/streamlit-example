@@ -523,16 +523,18 @@ async function push(){if(pushing){clearTimeout(pushT);pushT=setTimeout(push,800)
   }catch(e){dirty=true;setSync('⚠ 通信できません（あとで自動保存）');clearTimeout(pushT);pushT=setTimeout(push,15000);}
   pushing=false;}
 const oldServer=e=>/not found|見つかりません|is not a function|unknown/i.test(String(e&&e.message||e));
-function passModal(title,fields,onOk){const el=document.createElement('div');el.className='login';el.id='pwModal';
-  el.innerHTML=`<div class="lg"><h2></h2>${fields.map(f=>`<label>${f.l}<input type="password" data-k="${f.k}" autocomplete="${f.ac||'new-password'}"></label>`).join('')}<div class="row2"><button class="go" id="pmOk">変える</button><button id="pmNo">やめる</button></div><p class="note" id="pmMsg" style="margin:0;color:var(--sun)"></p></div>`;
+function passModal(title,fields,onOk){const el=document.createElement('div');el.className='login';el.id='pwModal';el.style.zIndex=60;
+  el.innerHTML=`<div class="lg"><h2></h2>${fields.map(f=>`<label>${f.l}<input type="${f.t||'password'}" data-k="${f.k}" autocomplete="${f.ac||'new-password'}" autocapitalize="off" value="${esc(f.v||'')}"></label>`).join('')}<div class="row2"><button class="go" id="pmOk">変える</button><button id="pmNo">やめる</button></div><p class="note" id="pmMsg" style="margin:0;color:var(--sun)"></p></div>`;
   el.querySelector('h2').textContent=title;document.body.appendChild(el);el.querySelector('input').focus();
   const msg=t=>el.querySelector('#pmMsg').textContent=t;el.querySelector('#pmNo').onclick=()=>el.remove();
   el.querySelector('#pmOk').onclick=async()=>{const v={};el.querySelectorAll('input').forEach(i=>v[i.dataset.k]=i.value);const b=el.querySelector('#pmOk');b.disabled=true;try{const done=await onOk(v,msg);if(done)el.remove();}finally{b.disabled=false;}};}
-function changeStorePass(){passModal('パスコードを変える',[{k:'cur',l:'今のパスコード',ac:'current-password'},{k:'n1',l:'新しいパスコード（4文字以上）'},{k:'n2',l:'もう一度（確認）'}],async(v,msg)=>{
+function changeStorePass(id0){const login=!STORE;passModal('お店のパスコードを変える',[...(login?[{k:'id',l:'店舗ID',ac:'username',t:'text',v:id0||''}]:[]),{k:'cur',l:'今のパスコード',ac:'current-password'},{k:'n1',l:'新しいパスコード（4文字以上）'},{k:'n2',l:'もう一度（確認）'}],async(v,msg)=>{
+  const id=login?String(v.id||'').trim().toLowerCase():STORE.id;if(!/^[a-z0-9_-]{2,30}$/.test(id)){msg('店舗IDを入れてください');return;}
   if(v.n1.length<4){msg('新しいパスコードは4文字以上にしてください');return;}if(v.n1!==v.n2){msg('新しいパスコードが1回目と2回目でちがいます');return;}
-  msg('変更中…');let r;try{r=await gs('changePass',STORE.id,v.cur,v.n1);}catch(e){msg(oldServer(e)?'この機能を使うには、Google側の設定の更新が必要です。管理者に連絡してください':'通信できませんでした。もう一度押してください');return;}
-  if(r.err==='pass'){msg('今のパスコードが違います');return;}if(!r.ok){msg('変えられませんでした（'+(r.err||'エラー')+'）');return;}
-  STORE.pass=v.n1;if(!STORE.admin)try{localStorage.setItem(LS+':login',JSON.stringify({id:STORE.id,pass:v.n1}));}catch(e){}
+  msg('変更中…');let r;try{r=await gs('changePass',id,v.cur,v.n1);}catch(e){msg(oldServer(e)?'この機能を使うには、Google側の設定の更新が必要です。管理者に連絡してください':'通信できませんでした。もう一度押してください');return;}
+  if(r.err==='notfound'){msg('その店舗IDはありません');return;}if(r.err==='pass'){msg('今のパスコードが違います');return;}if(!r.ok){msg('変えられませんでした（'+(r.err||'エラー')+'）');return;}
+  if(login){const f=document.getElementById('lgId');if(f)f.value=id;const pw=document.getElementById('lgPw');if(pw)pw.value='';try{const sv=JSON.parse(localStorage.getItem(LS+':login')||'null');if(sv&&sv.id===id)localStorage.setItem(LS+':login',JSON.stringify({id,pass:v.n1}));}catch(e){}}
+  else{STORE.pass=v.n1;if(!STORE.admin)try{localStorage.setItem(LS+':login',JSON.stringify({id:STORE.id,pass:v.n1}));}catch(e){}}
   toast('パスコードを変えました。ほかのスマホ・PCでは新しいパスコードで開いてください');return true;});}
 function storeBar(){const el=document.getElementById('storebar');if(!CLOUD||!STORE){el.hidden=true;return;}el.hidden=false;
   el.innerHTML=`店舗 <b></b><span class="sync" id="sync">保存しました ✓</span><button class="chip" id="reopen">開き直す</button><button class="chip" id="toList" hidden>全店舗一覧へ</button><button class="chip" id="chpw">パスコード変更</button><button class="chip" id="logout">ログアウト</button>`;el.querySelector('b').textContent=STORE.id;
@@ -546,13 +548,14 @@ function loginView(msg){let el=document.getElementById('login');if(!el){el=docum
   <label>店舗ID（半角英数字）<input id="lgId" autocomplete="username" autocapitalize="off" placeholder="例 shibuya"></label>
   <label>パスコード（4文字以上）<input id="lgPw" type="password" autocomplete="current-password"></label>
   <div class="row2"><button class="go" id="lgOpen">開く</button><button id="lgMake">新しく作る</button></div><p class="note" id="lgMsg" style="margin:0;color:var(--sun)"></p><div id="lgNew"></div>
-  <button class="chip" id="lgAdmin" style="justify-self:start">管理者として全店舗を見る</button></div>`;
+  <div class="row2"><button class="chip" id="lgChpw">パスコードを変える</button><button class="chip" id="lgAdmin">管理者として全店舗を見る</button></div></div>`;
   let saved=null;try{saved=JSON.parse(localStorage.getItem(LS+':login')||'null');}catch(e){}
   if(saved){el.querySelector('#lgId').value=saved.id||'';}
   if(msg)el.querySelector('#lgMsg').textContent=msg;
   el.querySelector('#lgOpen').onclick=()=>{const id=el.querySelector('#lgId').value.trim().toLowerCase(),pw=el.querySelector('#lgPw').value;openStore(id,pw,false);};
   el.querySelector('#lgPw').onkeydown=e=>{if(e.key==='Enter')el.querySelector('#lgOpen').click();};
   el.querySelector('#lgAdmin').onclick=()=>adminView();
+  el.querySelector('#lgChpw').onclick=()=>changeStorePass(el.querySelector('#lgId').value.trim().toLowerCase());
   el.querySelector('#lgMake').onclick=()=>{const id=el.querySelector('#lgId').value.trim().toLowerCase(),pw=el.querySelector('#lgPw').value;openStore(id,pw,false,false,true);};}
 async function adminView(ap){let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.className='login';document.body.appendChild(el);}
   try{ap=ap||JSON.parse(localStorage.getItem(LS+':admin')||'null');}catch(e){}
@@ -786,7 +789,7 @@ function viewHelp(){
     <dt>時間が「+0.5h」ずれる</dt><dd>中番だけ実働が半端（9.5h）なのが原因です。<kbd>自動作成</kbd> をもう一度押すか、その人の遅番の時間を1つ変えると合います</dd>
     <dt>「人が足りない」と出る</dt><dd>休み希望が重なっていないか確認。ダメならヘルプ列でヘルプを入れるか、3人回しにします</dd>
     <dt>「他の端末で更新されています」と出る</dt><dd>上の <kbd>開き直す</kbd> を押すと最新になります（2台で同時に直した時に出ます）</dd>
-    <dt>パスコードを変えたい</dt><dd>上の店舗名の横の <kbd>パスコード変更</kbd> → 今のパスコードと新しいパスコード（2回）を入れる。ほかのスマホ・PCでは次から新しいパスコードで開きます</dd>
+    <dt>パスコードを変えたい</dt><dd>ログイン画面の <kbd>パスコードを変える</kbd>、または開いた後の店舗名の横の <kbd>パスコード変更</kbd> → 今のパスコードと新しいパスコード（2回）を入れる。ほかのスマホ・PCでは次から新しいパスコードで開きます</dd>
     <dt>パスコードを忘れた</dt><dd>管理者に変えてもらってください（全店舗一覧の <kbd>パス変更</kbd>）</dd>
     <dt>データが消えた？</dt><dd>同じ店舗IDとパスコードで開けば戻ります。データはスマホではなく、ネット上に保存されています</dd></dl>`)}
   ${sec('admin',11,'管理者（全店舗を見る人）',`<ol class="steps">

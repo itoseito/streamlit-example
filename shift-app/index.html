@@ -63,6 +63,8 @@ main{padding-block:6px 56px}
 .p-O,.p-I{flex-direction:column;line-height:1.05;font-size:12px;background:var(--card);color:var(--LAink);box-shadow:inset 0 0 0 2px var(--LA)}
 .p-O small,.p-I small{font-size:9px;font-weight:700;color:var(--sun);max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .p-I{background:var(--LA)}
+.o-E{box-shadow:inset 0 0 0 2px var(--E);color:var(--Eink)}
+.o-M{box-shadow:inset 0 0 0 2px var(--M);color:var(--Mink)}
 .p-N{background:transparent;color:var(--line);box-shadow:inset 0 0 0 1.5px var(--line);border-style:dashed}
 .p-X{background:repeating-linear-gradient(135deg,var(--off) 0 4px,transparent 4px 8px);color:var(--offInk);font-size:11px;font-weight:500}
 .p u{position:absolute;top:-5px;right:-3px;text-decoration:none;font-size:9px;line-height:1;background:var(--accent);color:var(--accentInk);border-radius:6px;padding:2px 3px}
@@ -280,7 +282,7 @@ function prefText(p){
 function trial(D,info,st,help,three){
   const n=D.length,K=info.length;
   const hrs=(kind,c)=>shH(st.shifts[kind]?.[baseC(c)]);
-  const codesI=D.map(d=>{if(d.kind==='closed')return [];const L=CODES[d.kind].filter(c=>CAT(c)==='L');return [...(three[d.iso]?['E3','M3',...L]:CODES[d.kind]),...L.map(c=>'>'+c)];});
+  const codesI=D.map(d=>{if(d.kind==='closed')return [];const L=CODES[d.kind].filter(c=>CAT(c)==='L');return [...(three[d.iso]?['E3','M3',...L]:CODES[d.kind]),...CODES[d.kind].map(c=>'>'+c)];});
   const reqA=D.map(d=>{if(d.kind==='closed')return {E:0,M:0,L:0,O:0};const r=three[d.iso]?{E:1,M:1,L:1,O:0}:{...st.req[d.kind],O:0};const c=CAT(help[d.iso]);if(c==='L')r.L=Math.max(1,r.L-1);return r;});
   const reqOf=d=>reqA[d.i];
   const reqT=d=>{const r=reqOf(d);return r.E+r.M+r.L;};
@@ -489,7 +491,7 @@ function viewSched(){
     const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(inRet(x.m,d.iso)?'PL':inWork(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=inWork(x.m,d.iso)?w[d.iso]:undefined;
       if(CAT(c))cnt[CAT(c)]++;
       const mark=(ws==='E'||ws==='L')&&CAT(c)===ws?'<u>希</u>':'';const miss=M.sched&&(((ws==='E'||ws==='L')&&CAT(c)!==ws)||(ws==='OFF'&&c!=='WOFF'))?' miss':'';
-      return `<td class="c"${c==='X'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${CAT(c)==='O'?'O':c||'N'}${miss}">${inRet(x.m,d.iso)?'有給消化':CAT(c)==='O'?`<small>ヘルプ</small>${shortOf(d.kind,c)}`:c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
+      return `<td class="c"${c==='X'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${CAT(c)==='O'?'O o-'+CAT(baseC(c)):c||'N'}${miss}">${inRet(x.m,d.iso)?'有給消化':CAT(c)==='O'?`<small>ヘルプ</small>${shortOf(d.kind,c)}`:c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
     const r=reqDay(M,d);
     const ct=M.sched?['E','M','L'].map(k=>`<span class="${k}${cnt[k]<r[k]||(k!=='L'&&cnt[k]>r[k])?' short':''}" title="${NAME[k]}">${cnt[k]}</span>`).join(''):'';
     const lk=lackOf(d);const hc=`<td class="c" data-act="hcell" data-d="${d.iso}">${hcode?`<span class="p p-I"><small>${esc(helpName(M,d.iso)||'ヘルプ')}</small>${shortOf(d.kind,hcode)}</span>`:lk?`<span class="p p-H">${Object.entries(lk).map(([c,n])=>(c==='L'?shortOf(d.kind,d.kind==='wd'?'LA':'L'):SHORT[c])+(n>1?'×'+n:'')).join('・')}不足</span>`:'<span class="p p-N">＋</span>'}</td>`;
@@ -583,8 +585,8 @@ function cellMenu(el,mid,iso){
   const setCode=c=>{M.sched=M.sched||{};M.sched[mid]=M.sched[mid]||{};const w=(M.wishes[mid]=M.wishes[mid]||{});
     if(c==='PL')w[iso]='PL';else if(w[iso]==='PL')delete w[iso];
     M.sched[mid][iso]=c;save();render();};
-  const col={E:'var(--E)',M:'var(--M)',E3:'var(--E)',M3:'var(--M)',LA:'var(--LA)',LB:'var(--LB)',L:'var(--LA)','>LA':'var(--O)','>LB':'var(--O)','>L':'var(--O)'};
-  const items=[...dayCodes(M,d),...CODES[d.kind].filter(c=>CAT(c)==='L').map(c=>'>'+c)].map(c=>{const x=st.shifts[d.kind][baseC(c)];return {t:nameOf(d.kind,c),note:`${x.s}–${x.e}`,col:col[c],fn:()=>setCode(c)};});
+  const col={E:'var(--E)',M:'var(--M)',E3:'var(--E)',M3:'var(--M)',LA:'var(--LA)',LB:'var(--LB)',L:'var(--LA)','>E':'var(--E)','>M':'var(--M)','>LA':'var(--LA)','>LB':'var(--LB)','>L':'var(--LA)'};
+  const items=[...dayCodes(M,d),...CODES[d.kind].map(c=>'>'+c)].map(c=>{const x=st.shifts[d.kind][baseC(c)];return {t:nameOf(d.kind,c),note:`${x.s}–${x.e}`,col:col[c],fn:()=>setCode(c)};});
   items.push({t:M.wishes[mid]?.[iso]==='OFF'?'休み（希望休）':'休み',col:'var(--off)',fn:()=>setCode('OFF')},{t:'有給',note:`${fmtH(st.plHours)}h`,col:'var(--PL)',fn:()=>setCode('PL')});
   openPop(el,`${m.name}さん ${d.d}日(${WD[d.wd]}) ${KIND[d.kind]}`,items);
 }

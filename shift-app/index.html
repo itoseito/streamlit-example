@@ -254,7 +254,7 @@ function retTail(m){if(!m.end)return null;const base=m.leaveEnd&&m.leaveEnd>m.en
   const D=days(v),openAll=D.filter(d=>d.kind!=='closed').length,openAct=D.filter(d=>d.kind!=='closed'&&inWork(m,d.iso)).length;
   let used=Math.round(extraOff(v)*(openAll?openAct/openAll:0));D.forEach(d=>{if(d.iso<=base&&d.kind==='closed'&&!d.nk&&(!m.start||d.iso>=m.start))used++;});
   const tail=new Set();let end=base;for(const d of D){if(d.iso<=base||d.nk)continue;if(used>=M.offTotal)break;used++;end=d.iso;if(d.kind!=='closed')tail.add(d.iso);}
-  return TC[m.id]={key,tail,end};}
+  return TC[m.id]={key,tail,end,v,full:used>=M.offTotal};}
 const inTail=(m,iso)=>!!retTail(m)?.tail.has(iso);
 const retEnd=m=>retTail(m)?.end||m.leaveEnd||m.end;
 const act=(m,iso)=>inWork(m,iso)||inRet(m,iso)||(!!m.end&&iso>m.end&&iso<=retEnd(m));
@@ -410,7 +410,8 @@ function memberInfo(v,D){
     const ratio=openAll?openAct.length/openAll:0;
     const pl=openAct.filter(d=>w[d.iso]==='PL').length,wOff=openAct.filter(d=>w[d.iso]==='OFF').length;
     const tgt=ratio<1?Math.round((+m.target||M.target)*ratio):(+m.target||M.target);
-    return {m,w,rPL,pref:m.pref||parseNote(m.note),pl,openN:openAct.length,needOffTotal:Math.round(extraOff(v)*ratio)+pl,needOff:Math.max(0,Math.round(extraOff(v)*ratio)-wOff),tgtAll:tgt+rPL*st.plHours,tgtWork:tgt-pl*st.plHours};
+    const rt=retTail(m),full=!!(rt&&rt.full&&rt.v===v&&m.end.startsWith(v)&&(!m.start||m.start<=D[0].iso)),T=+m.target||M.target;
+    return {m,w,rPL,pref:m.pref||parseNote(m.note),pl,openN:openAct.length,needOffTotal:Math.round(extraOff(v)*ratio)+pl,needOff:Math.max(0,Math.round(extraOff(v)*ratio)-wOff),tgtAll:full?T:tgt+rPL*st.plHours,tgtWork:full?T-(rPL+pl)*st.plHours:tgt-pl*st.plHours};
   });
 }
 function generate(){
@@ -565,7 +566,7 @@ function tenure(m){const D=days(ym),[,mo]=ymParts(ym),a=D.filter(d=>inWork(m,d.i
   if(!a.length&&!r.length)return `${mo}月は在籍していません（シフトに出ません）`;
   const tl=D.filter(d=>inTail(m,d.iso)),re=retEnd(m);const rt=(r.length?`、${r[0].d}日〜${r[r.length-1].d}日は有給消化${r.length}日（${fmtH(r.length*S.settings.plHours)}h）`:'')+(tl.length?`、そのあと残りの休み${tl.length}日（${tl.map(d=>d.d).join('・')}日）`:'')+(m.end&&re&&re.startsWith(ym)&&(r.length||tl.length)?`、${+re.slice(8)}日で退職`:'');
   if(a.length===D.length)return `${mo}月はまるまる出勤`;
-  return `${mo}月は ${a.length?`${a[0].d}日〜${a[a.length-1].d}日 出勤`:'出勤なし'}${rt}。${tl.length?'公休はその月の日数をぜんぶ使い、':''}目標時間${tl.length?'':'と公休'}は出勤する日数に合わせて${tl.length?'減ります（有給分は別に足します）':'減ります'}`;}
+  return `${mo}月は ${a.length?`${a[0].d}日〜${a[a.length-1].d}日 出勤`:'出勤なし'}${rt}。${retTail(m)?.full&&tl.length?'休みをその月の日数ぶん使い切るので、目標時間はほかの人と同じです（有給込み・遅番の開始時間で調整）':'目標時間と休みは出勤する日数に合わせて減ります'}`;}
 function viewMem(){
   const cards=S.members.map((m,k)=>`<div class="card"><div class="hd"><input value="${esc(m.name)}" data-in="name" data-m="${m.id}" aria-label="名前"><button class="ic" data-act="up" data-m="${m.id}" aria-label="上へ" ${k?'':'disabled'}>↑</button><button class="ic" data-act="down" data-m="${m.id}" aria-label="下へ" ${k<S.members.length-1?'':'disabled'}>↓</button><button data-act="del" data-m="${m.id}">${delArm===m.id?'本当に削除':'削除'}</button></div>
     <label class="lbl" for="note-${m.id}">休みの取り方・シフトの特徴</label><textarea id="note-${m.id}" data-in="note" data-m="${m.id}" placeholder="例: 日曜に続けて月曜も休みたい / 水曜休みが好き / 遅番が好き">${esc(m.note)}</textarea>

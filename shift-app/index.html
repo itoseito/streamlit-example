@@ -631,7 +631,7 @@ function viewSched(){
       if(CAT(c))cnt[CAT(c)]++;
       const mark=(ws==='E'||ws==='L')&&CAT(c)===ws?'<u>希</u>':'';const miss=M.sched&&(((ws==='E'||ws==='L')&&CAT(c)!==ws)||(ws==='OFF'&&c!=='WOFF'))?' miss':'';
       return `<td class="c"${c==='X'||c==='ROFF'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${CAT(c)==='O'?'O o-'+CAT(baseC(c)):pcls(c)||'N'}${miss}${pn?' pin':''}">${inRet(x.m,d.iso)?'有給消化':CAT(c)==='O'?`<small>${isHol(c)?'休日出勤・':''}ヘルプ</small>${shortOf(d.kind,c)}`:isHol(c)?`<small>休日出勤</small>${shortOf(d.kind,c)}`:c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
-    const r=reqDay(M,d);const tot=cnt.E+cnt.M+cnt.L,is3=isThree(M,d.iso)||(!!M.sched&&(tot===3&&cnt.E>=1&&cnt.M>=1&&cnt.L>=1));
+    const r=reqDay(M,d);const tot=cnt.E+cnt.M+cnt.L,is3=isThree(M,d.iso)||(!!M.sched&&M.three?.[d.iso]!=='off'&&(tot===3&&cnt.E>=1&&cnt.M>=1&&cnt.L>=1));
     const ct=is3?'<span class="t3">3人回し</span>':M.sched?['E','M','L'].map(k=>`<span class="${k}${cnt[k]<r[k]||(k!=='L'&&cnt[k]>r[k])?' short':''}" title="${NAME[k]}">${cnt[k]}</span>`).join(''):'';
     const lk=is3?null:lackOf(d);const hc=`<td class="c" data-act="hcell" data-d="${d.iso}">${hcode?`<span class="p p-I hi-${CAT(hcode)}"><small>${esc(helpName(M,d.iso)||'ヘルプ')}</small>${shortOf(d.kind,hcode)}</span>`:lk?`<span class="p p-H">${Object.entries(lk).map(([c,n])=>(c==='L'?shortOf(d.kind,d.kind==='wd'?'LA':'L'):SHORT[c])+(n>1?'×'+n:'')).join('・')}不足</span>`:'<span class="p p-N">＋</span>'}</td>`;
     return `<tr class="${rowCls(d)}${is3?' three':''}">${dayCell(d,is3)}${cells}${hc}<td class="cnt">${ct}</td></tr>`;}).join('');
@@ -673,6 +673,7 @@ function calcLeave(m){const n=parseInt(m.plLeft);if(!m.end||!(n>=0))return;if(n=
 const pinOf=(M,mid,iso)=>(M.pin&&M.pin[mid]&&M.pin[mid][iso])||'';
 function setPin(M,mid,iso,c){M.pin=M.pin||{};const r=(M.pin[mid]=M.pin[mid]||{});if(c)r[iso]=c;else delete r[iso];}
 const pinCount=M=>Object.values(M.pin||{}).reduce((a,r)=>a+Object.keys(r).length,0);
+function stop3(M,iso){M.three=M.three||{};M.three[iso]='off';const nb=c=>c==='E3'?'E':c==='M3'?'M':c;Object.values(M.sched||{}).concat(Object.values(M.pin||{})).forEach(row=>{if(row&&row[iso])row[iso]=nb(row[iso]);});const h=M.help&&M.help[iso];if(typeof h==='string')M.help[iso]=nb(h);else if(h&&h.c)h.c=nb(h.c);}
 const isThree=(M,iso)=>{const v=M.three&&M.three[iso];return v==='on'||v==='auto';};
 const reqDay=(M,d)=>d.kind==='closed'?{E:0,M:0,L:0}:isThree(M,d.iso)?{E:1,M:1,L:1}:S.settings.req[d.kind];
 const dayCodes=(M,d)=>isThree(M,d.iso)?['E3','M3',...CODES[d.kind].filter(c=>CAT(c)==='L')]:CODES[d.kind];
@@ -853,7 +854,7 @@ function helpMenu(el,iso){
   const items=dayCodes(M,d).map(c=>{const x=st.shifts[d.kind][c];return {t:'ヘルプ '+nameOf(d.kind,c),note:`${x.s}–${x.e}`,col:col[c],fn:()=>set(c)};});
   items.push({t:'ヘルプなし（消す）',dis:!helpOf(M,iso),fn:()=>set('')});
   const t3=isThree(M,iso);M.three=M.three||{};
-  items.push(t3?{t:'3人回しをやめる（ヘルプで埋める）',col:'var(--off)',fn:()=>{M.three[iso]='off';save();render();toast('3人回しをやめました。足りない番はヘルプ列に出ます。「自動作成」で作り直してください');}}
+  items.push(t3?{t:'3人回しをやめる（ヘルプで埋める）',col:'var(--off)',fn:()=>{stop3(M,iso);save();render();toast('3人回しをやめました。足りない番はヘルプ列に出ます。「自動作成」で作り直してください');}}
                :{t:'この日を3人回しにする',note:'早・中が長め',col:'var(--off)',fn:()=>{M.three[iso]='on';if(M.sched)Object.values(M.sched).forEach(row=>{if(row[iso]==='E')row[iso]='E3';if(row[iso]==='M')row[iso]='M3';});save();render();toast('3人回しにしました。「自動作成」で時間を合わせ直してください');}});
   const cur=helpOf(M,iso),ct=parseT(cur),base=ct||(cur&&st.shifts[d.kind][cur])||st.shifts[d.kind][d.kind==='wd'?'LA':'L'],cat0=ct?ct.cat:(CAT(cur)||'L');
   const form=`<input id="hname" placeholder="名前（例：山田）" value="${esc(helpName(M,iso))}" style="margin:0 2px 4px">
@@ -920,7 +921,7 @@ document.addEventListener('click',e=>{
       const col={wd:'var(--card)',we:'var(--LA)',closed:'var(--off)',closedX:'var(--PL)'};
       const t3=isThree(M,d.iso),open=d.kind!=='closed';
       const pre=open?[{t:'📌 この日のシフトを先に決める',note:'人ごとに番を選ぶ',col:'var(--E)',fn:()=>setTimeout(()=>dayPlan(t,d),0)},
-        t3?{t:'3人回しをやめる',col:'var(--off)',fn:()=>{M.three=M.three||{};M.three[d.iso]='off';save();render();toast('3人回しをやめました');}}
+        t3?{t:'3人回しをやめる',col:'var(--off)',fn:()=>{stop3(M,d.iso);save();render();toast('3人回しをやめました。「自動作成」で作り直すと4人に戻ります');}}
           :{t:'この日を3人回しにする',note:'早・中が長め',col:'#e8742c',fn:()=>{M.three=M.three||{};M.three[d.iso]='on';if(M.sched)Object.values(M.sched).forEach(row=>{if(row[d.iso]==='E')row[d.iso]='E3';if(row[d.iso]==='M')row[d.iso]='M3';});save();render();toast('3人回しにしました。続けて日付を押すと、誰が出るか先に決められます');}}]:[];
       openPop(t,`${d.d}日(${WD[d.wd]})`,[...pre,...['wd','we','closed','closedX'].map(k=>({t:(d.st===k?'✓ ':'')+'日の種類：'+KIND[k],note:k===auto?'いつもの':'',col:col[k],fn:()=>setSt(k)}))]);break;}
     case 'unpinAll':if(!confirm('📌 先に決めたマスを全部外しますか？（今のシフト表はそのまま。次の「自動作成」から自動になります）'))break;M.pin={};save();render();toast('固定を全部外しました');break;

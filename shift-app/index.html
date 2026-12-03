@@ -86,6 +86,9 @@ main{padding-block:6px 56px}
 .planner.many{overflow-x:auto}
 table.pl{width:100%;border-collapse:separate;border-spacing:0 3px;table-layout:fixed}
 .pl th{position:sticky;top:0;z-index:2;background:var(--card);font-size:13px;font-weight:700;padding:8px 2px 6px;border-bottom:2px solid var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl th .hc{display:flex;flex-direction:column;gap:2px;margin-top:4px;align-items:center}
+.pl th .hc i{font-style:normal;font-size:11px;font-weight:700;border-radius:6px;padding:1px 0;width:100%;max-width:44px}
+.pl th .hc .c-E{background:var(--E);color:var(--Eink)}.pl th .hc .c-M{background:var(--M);color:var(--Mink)}.pl th .hc .c-L{background:var(--LA);color:var(--LAink)}
 .pl th small{display:block;font-weight:500;color:var(--mute);font-size:11px}
 .pl th.dcol,.pl td.dc{width:64px;text-align:left}
 .pl th.ccol{width:72px}
@@ -489,7 +492,7 @@ function viewSched(){
   const many=ss.length>8;
   const lackOf=d=>{if(!M.sched||d.kind==='closed')return null;const r=reqDay(M,d),cnt=cntDay(M,ss,d);const o={};let any=false;['E','M','L'].forEach(c=>{if(cnt[c]<r[c]){o[c]=r[c]-cnt[c];any=true;}});return any?o:null;};
   const anyHelp=true;
-  const head=`<tr><th class="dcol">日付</th>${ss.map(x=>`<th title="${esc(x.m.name)}">${esc(short3(x.m.name))}</th>`).join('')}${anyHelp?'<th class="hcol" title="押して入力">ヘルプ</th>':''}<th class="ccol">人数</th></tr>`;
+  const head=`<tr><th class="dcol">日付</th>${ss.map(x=>`<th title="${esc(x.m.name)}">${esc(short3(x.m.name))}${M.sched?`<span class="hc"><i class="c-E">早${x.cn.E}</i><i class="c-M">中${x.cn.M}</i><i class="c-L">遅${x.cn.L}</i></span>`:''}</th>`).join('')}${anyHelp?'<th class="hcol" title="押して入力">ヘルプ</th>':''}<th class="ccol">人数</th></tr>`;
   const body=D.map(d=>{
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length+(anyHelp?1:0)}">${d.nk?'休業日（公休に含まない）':'定休日'}</td><td class="cnt"></td></tr>`;
     const hcode=helpOf(M,d.iso);const cnt={E:0,M:0,L:0};if(CAT(hcode))cnt[CAT(hcode)]++;

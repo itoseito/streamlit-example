@@ -10,7 +10,7 @@
    COLOUR blush-white ground, plum ink, butter early, mint middle, sky / lilac late, pink paid leave
    TYPE M PLUS Rounded 1c 800 + M PLUS Rounded 1c
    LAYOUT title and month controls, member summary cards, then the long day-by-day planner; phone: same, cards in 2 columns */
-:root{color-scheme:light dark;--t3:light-dark(#efe9ff,#2f2842);--t3b:light-dark(#9b87e0,#8f7be0);--bg:light-dark(#fff7fa,#1d1922);--card:light-dark(#ffffff,#28222f);--ink:light-dark(#4a3b52,#f3ecf7);--mute:light-dark(#9a879f,#b3a5b9);--line:light-dark(#f2e2ec,#3a3142);--accent:#ff9cbd;--accentInk:#5a1f3a;--E:#ffe7a1;--Eink:#7a5600;--M:#c4efd6;--Mink:#1f6b45;--LA:#cde2ff;--LAink:#2b5aa8;--LB:#e1dbff;--LBink:#5546a8;--PL:#ffcfdc;--PLink:#b0304f;--off:light-dark(#f5eef3,#332b39);--offInk:light-dark(#b5a3b5,#8c7d92);--sat:light-dark(#5b8fe0,#9dbdf5);--sun:light-dark(#e36a8e,#ff9cbd);--O:#ffffff;--warn:light-dark(#fff0f4,#3a2430);--good:light-dark(#2f9a66,#7fdcaa)}
+:root{color-scheme:light dark;--t3:light-dark(#fff0e2,#3a2a1e);--t3s:light-dark(#ffe2c6,#4a3424);--t3b:light-dark(#e8742c,#f0904c);--bg:light-dark(#fff7fa,#1d1922);--card:light-dark(#ffffff,#28222f);--ink:light-dark(#4a3b52,#f3ecf7);--mute:light-dark(#9a879f,#b3a5b9);--line:light-dark(#f2e2ec,#3a3142);--accent:#ff9cbd;--accentInk:#5a1f3a;--E:#ffe7a1;--Eink:#7a5600;--M:#c4efd6;--Mink:#1f6b45;--LA:#cde2ff;--LAink:#2b5aa8;--LB:#e1dbff;--LBink:#5546a8;--PL:#ffcfdc;--PLink:#b0304f;--off:light-dark(#f5eef3,#332b39);--offInk:light-dark(#b5a3b5,#8c7d92);--sat:light-dark(#5b8fe0,#9dbdf5);--sun:light-dark(#e36a8e,#ff9cbd);--O:#ffffff;--warn:light-dark(#fff0f4,#3a2430);--good:light-dark(#2f9a66,#7fdcaa)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -115,7 +115,7 @@ td.cl{font-size:12px;color:var(--offInk);background:var(--off);border-radius:8px
 td.cnt{font-size:11px;white-space:nowrap}
 td.cnt span{display:inline-block;min-width:18px;border-radius:6px;margin:0 1px;font-weight:700;font-variant-numeric:tabular-nums;line-height:18px}
 td.cnt .E{background:var(--E);color:var(--Eink)}td.cnt .M{background:var(--M);color:var(--Mink)}td.cnt .L{background:var(--LA);color:var(--LAink)}
-tr.three>td{background:var(--t3)}
+tr.three>td{background:repeating-linear-gradient(135deg,var(--t3) 0 8px,var(--t3s) 8px 16px)}
 tr.three>td:first-child{box-shadow:inset 4px 0 0 var(--t3b)}
 td.dc em.e3{background:var(--t3b);color:#fff}
 td.cnt .t3{background:var(--t3b);color:#fff;padding:0 6px;font-size:11px}

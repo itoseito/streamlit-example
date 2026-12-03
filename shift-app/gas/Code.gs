@@ -9,6 +9,9 @@
  * - パスコードはそのまま保存せず、暗号化（ハッシュ化）して保存します。
  */
 
+// ★ここにあなた専用の管理者パスコードを入れてください（6文字以上）。例：const ADMIN_PASS = 'neko2025';
+const ADMIN_PASS = '';
+
 // 画面の読み込み元（GitHub）。空にすると、このプロジェクト内の「index」HTMLファイルを使います。
 const APP_URL = 'https://raw.githubusercontent.com/itoseito/streamlit-example/claude/keen-cerf-yhzj0d/shift-app/index.html';
 
@@ -43,7 +46,13 @@ function appHtml_() {
 /* ---------- 保存まわり ---------- */
 
 function sheet_() {
-  const ss = SpreadsheetApp.getActive();
+  let ss = SpreadsheetApp.getActive();
+  if (!ss) { // スプレッドシートなしで作った時は、保存用のスプレッドシートを自動で作る
+    const p = PropertiesService.getScriptProperties();
+    const sid = p.getProperty('sheetId');
+    if (sid) ss = SpreadsheetApp.openById(sid);
+    else { ss = SpreadsheetApp.create('シフト作成データ（消さないでください）'); p.setProperty('sheetId', ss.getId()); }
+  }
   let sh = ss.getSheetByName(SHEET_NAME);
   if (!sh) {
     sh = ss.insertSheet(SHEET_NAME);
@@ -148,8 +157,10 @@ function saveStore(id, pass, json, rev) {
 /* ---------- 管理者（全店舗を見られる人） ---------- */
 
 function adminOk_(ap) {
+  ap = String(ap || '');
+  if (ADMIN_PASS && ADMIN_PASS.length >= 6 && ap === ADMIN_PASS) return true;
   const h = PropertiesService.getScriptProperties().getProperty('adminHash');
-  return !!h && h === hash_('__admin__', String(ap || ''));
+  return !!h && h === hash_('__admin__', ap);
 }
 // 店舗のパスコード、または管理者パスコードならOK
 function passOk_(id, pass, stored) { return stored === hash_(id, pass) || adminOk_(pass); }

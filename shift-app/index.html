@@ -236,14 +236,14 @@ const lateH=(k,c)=>parseInt(S.settings.shifts[k]?.[c]?.s)||'';
 const baseC=c=>c&&c[0]==='>'?c.slice(1):c;
 const hm=t=>String(t||'').replace(/^0/,'').replace(/:00$/,'');
 const shiftOf=(k,c)=>parseT(c)||S.settings.shifts[k]?.[baseC(c)];
-const pcls=c=>{const t=parseT(c);return t?(t.cat==='L'?'LA':t.cat)+' tc'+(t.hol?' hw':''):c;};
-const shortOf=(k,c)=>c&&c[0]==='>'?shortOf(k,baseC(c)):parseT(c)?hm(parseT(c).s)+'-'+hm(parseT(c).e):CAT(c)==='L'?'遅'+lateH(k,c):(SHORT[c]??'');
-const nameOf=(k,c)=>c&&c[0]==='>'?'他店にヘルプ '+nameOf(k,baseC(c)):parseT(c)?`${NAME[parseT(c).cat]}（時間指定）`:CAT(c)==='L'?`遅番(${lateH(k,c)}時)`:NAME[c];
+const pcls=c=>{const t=parseT(c);if(t&&t.auto)return 'LA';return t?(t.cat==='L'?'LA':t.cat)+' tc'+(t.hol?' hw':''):c;};
+const shortOf=(k,c)=>c&&c[0]==='>'?shortOf(k,baseC(c)):parseT(c)?(parseT(c).auto?'遅'+hm(parseT(c).s):hm(parseT(c).s)+'-'+hm(parseT(c).e)):CAT(c)==='L'?'遅'+lateH(k,c):(SHORT[c]??'');
+const nameOf=(k,c)=>c&&c[0]==='>'?'他店にヘルプ '+nameOf(k,baseC(c)):parseT(c)?(parseT(c).auto?`遅番(${hm(parseT(c).s)}時)`:`${NAME[parseT(c).cat]}（時間指定）`):CAT(c)==='L'?`遅番(${lateH(k,c)}時)`:NAME[c];
 const SHORT={E3:'早長',M3:'中長',E:'早',M:'中',LA:'遅13',LB:'遅14',L:'遅',OFF:'休',WOFF:'希休',PL:'有給',NY:'年末休',ROFF:'休',X:'在籍外',C:'－'};
 const WSHORT={OFF:'休希',E:'早希',L:'遅希',PL:'有給',NY:'年末休'};
 const KIND={wd:'平日',we:'土曜・祝日',closed:'定休日',closedX:'年末年始休み（公休に含まない）'};
 const autoSt=(iso,wd,hol)=>/-(12-(29|30|31)|01-0[12])$/.test(iso)?'closedX':wd===0?'closed':(wd===6||hol)?'we':'wd';
-const parseT=c=>{const b=baseC(c);if(!b||!b.startsWith('T|'))return null;const a=b.split('|');return {cat:a[1],s:a[2],e:a[3],b:+a[4]||0,hol:a[5]==='H'};};
+const parseT=c=>{const b=baseC(c);if(!b||!b.startsWith('T|'))return null;const a=b.split('|');return {cat:a[1],s:a[2],e:a[3],b:+a[4]||0,hol:a[5]==='H',auto:a[5]==='A'};};
 const isHol=c=>!!parseT(c)?.hol;
 const CAT=c=>c&&c[0]==='>'?'O':c&&c.startsWith('T|')?c.split('|')[1]:c==='E'||c==='E3'?'E':c==='M'||c==='M3'?'M':(c==='LA'||c==='LB'||c==='L')?'L':null;
 const toMin=t=>{const [h,m]=String(t).split(':').map(Number);return (h||0)*60+(m||0);};
@@ -462,6 +462,26 @@ function memberInfo(v,D){
     return {m,w,rPL,pref:m.pref||parseNote(m.note),pl,openN:openAct.length,needOffTotal:Math.round(extraOff(v)*ratio)+pl+ny,needOff:Math.max(0,Math.round(extraOff(v)*ratio)-wOff),tgtAll:full?T:tgt+rPL*st.plHours,tgtWork:full?T-(rPL+pl)*st.plHours:tgt-pl*st.plHours};
   });
 }
+/* 目標時間にぴったり合わせる：遅番の始まる時間を30分単位で早める／遅くする */
+function fitHours(D,info,g){
+  const hhmm=m=>pad(Math.floor(m/60))+':'+pad(m%60);
+  const LIM=[{wd:[720,900],we:[600,780]},{wd:[660,960],we:[540,840]}]; // 1回目：平日12時〜15時・土祝10時〜13時、合わなければ1時間広げる
+  info.forEach((x,k)=>{
+    const fx=i=>!!(x.outFix&&x.outFix[D[i].iso]);
+    let h=0;D.forEach((d,i)=>{const c=g[k][i];if(CAT(c)&&!isHol(c))h+=shH(shiftOf(d.kind,c));});
+    let dv=Math.round((x.tgtWork-h)*2)/2;if(Math.abs(dv)<0.25)return;
+    const cand=D.map((d,i)=>i).filter(i=>D[i].kind!=='closed'&&!fx(i)&&CAT(g[k][i])==='L'&&g[k][i][0]!=='>');
+    const ext={};cand.forEach(i=>ext[i]=0);
+    const set=(i,st)=>{const d=D[i],cur=shiftOf(d.kind,g[k][i]);const t=CODES[d.kind].find(c=>{const z=S.settings.shifts[d.kind][c];return CAT(c)==='L'&&z&&toMin(z.s)===st&&z.e===cur.e&&(+z.b||0)===(+cur.b||0);});g[k][i]=t||`T|L|${hhmm(st)}|${cur.e}|${+cur.b||0}|A`;};
+    for(const lim of LIM){let guard=0;
+      while(Math.abs(dv)>=0.25&&guard++<400){const dir=dv>0?1:-1;let done=false;
+        for(const amt of (Math.abs(dv)>=1?[1,0.5]:[0.5])){let best=-1,bv=1e9;
+          for(const i of cand){const st=toMin(shiftOf(D[i].kind,g[k][i]).s)-dir*amt*60;const [lo,hi]=lim[D[i].kind];if(st<lo||st>hi)continue;const v=dir*ext[i]+Math.random()*0.01;if(v<bv){bv=v;best=i;}}
+          if(best<0)continue;set(best,toMin(shiftOf(D[best].kind,g[k][best]).s)-dir*amt*60);ext[best]+=dir*amt;dv-=dir*amt;done=true;break;}
+        if(!done)break;}
+      if(Math.abs(dv)<0.25)break;}
+  });
+}
 function generate(){
   const M=mon(ym),D=days(ym),info=memberInfo(ym,D);
   if(!info.length){toast('先にメンバーを登録してください');return;}
@@ -469,11 +489,12 @@ function generate(){
   const hmap={};D.forEach(d=>{const h=helpOf(M,d.iso);if(h)hmap[d.iso]=h;});
   info.forEach(x=>{const o={};const row=M.sched?.[x.m.id]||{},pr=M.pin?.[x.m.id]||{};let pOff=0;D.forEach(d=>{if(d.kind==='closed'||!inWork(x.m,d.iso))return;const w=x.w[d.iso];if(w==='PL'||w==='NY')return;let c=pr[d.iso];
     if(c){if(c==='OFF'||c==='WOFF'){if(w==='OFF')c='WOFF';else{c='OFF';pOff++;}}o[d.iso]=c;return;}
-    c=row[d.iso];if(c&&(CAT(c)==='O'||parseT(c)))o[d.iso]=c;});x.outFix=o;x.needOff=Math.max(0,x.needOff-pOff);});
+    c=row[d.iso];if(c&&(CAT(c)==='O'||(parseT(c)&&!parseT(c).auto)))o[d.iso]=c;});x.outFix=o;x.needOff=Math.max(0,x.needOff-pOff);});
   const run=()=>{const th={};D.forEach(d=>{if(isThree(M,d.iso))th[d.iso]=1;});let best=null;for(let t=0;t<S.settings.trials;t++){const r=trial(D,info,S.settings,hmap,th);if(!best||r.cost<best.cost)best=r;}return best;};
   let best=run();
   if(S.settings.auto3===true){let added=0;D.forEach(d=>{if(d.kind==='closed'||M.three[d.iso]||helpOf(M,d.iso))return;const r=S.settings.req[d.kind];const cnt={E:0,M:0,L:0};best.g.forEach(row=>{const c=CAT(row[d.i]);if(c)cnt[c]++;});
     if(cnt.E+cnt.M+cnt.L===3&&r.L>=2){M.three[d.iso]='auto';added++;}});if(added)best=run();}
+  fitHours(D,info,best.g);
   M.undo=M.sched?JSON.stringify(M.sched):null;
   const sched={};
   info.forEach((x,k)=>{const row={};D.forEach(d=>{if(d.kind!=='closed')row[d.iso]=best.g[k][d.i];});sched[x.m.id]=row;});
@@ -790,7 +811,7 @@ function viewHelp(){
     <dt>😢 どうしても人が足りない日</dt><dd>ヘルプ列のマスから「この日を3人回しにする」も選べます（早番・中番が長めになります）</dd></dl>`)}
   ${sec('rule',9,'自動作成が守るルール',`<ul>
     <li>毎日、自分の店で <b>早番1・中番1・遅番2</b>（ヘルプが来る番はその分減らす）</li>
-    <li>全員の時間を<b>目標ぴったり</b>にする（遅番の始まる時間で調整）</li>
+    <li>全員の時間を<b>目標ぴったり</b>にする。足りない・多い時は<b>遅番の始まる時間を30分〜1時間ずつ早める／遅らせる</b>（例 遅12・遅14:30）。早番・中番の時間は変えません</li>
     <li>早番・中番・遅番の回数が<b>人によって偏らない</b>ようにする</li>
     <li>連続勤務は${S.settings.maxStreak}日まで。休み希望・早番/遅番希望を優先</li>
     <li>土祝の遅番は、${lateH('we','LB')}時始まりは<b>1人まで</b></li>

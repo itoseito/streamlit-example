@@ -791,11 +791,12 @@ function cellMenu(el,mid,iso){
   items.push({t:M.wishes[mid]?.[iso]==='OFF'?'休み（希望休）':'休み',col:'var(--off)',fn:()=>setCode('OFF')},{t:'有給',note:`${fmtH(st.plHours)}h`,col:'var(--PL)',fn:()=>setCode('PL')});
   const cur=M.sched?.[mid]?.[iso]||'',ct=parseT(cur),base=ct||shiftOf(d.kind,CAT(cur)&&CAT(cur)!=='O'?baseC(cur):(CAT(cur)==='O'?baseC(cur):'E'))||{s:'09:00',e:'18:00',b:60};
   const cat0=ct?ct.cat:(CAT(baseC(cur))||'E');
-  const form=`<div class="tf"><div class="r"><b>時間を手入力（急な変更）</b></div>
+  const offNow=cur==='OFF'||cur==='WOFF'||cur==='';
+  const form=`<div class="tf"><div class="r"><b>時間を手入力（急な変更・休日出勤）</b></div>
+   <label class="r" style="background:var(--warn);border-radius:10px;padding:8px 10px;font-size:15px"><input type="checkbox" id="tfhw" style="width:20px;height:20px"${(ct&&ct.hol)||(!ct&&offNow)?' checked':''}> <b>休日出勤</b><span class="note" style="margin:0">（目標時間とは別に数えます）</span></label>
    <div class="seg" id="tfc">${['E','M','L'].map(c=>`<button type="button" data-c="${c}" aria-pressed="${c===cat0}">${NAME[c]}</button>`).join('')}</div>
    <div class="r"><input type="time" id="tfs" value="${esc(base.s)}"> 〜 <input type="time" id="tfe" value="${esc(base.e)}"></div>
    <div class="r">休憩 <select id="tfb">${[0,30,45,60,90,120].map(v=>`<option value="${v}"${v===(+base.b||0)?' selected':''}>${v}分</option>`).join('')}</select> <label><input type="checkbox" id="tfo"${cur[0]==='>'?' checked':''}> 他店ヘルプ</label></div>
-   <div class="r"><label><input type="checkbox" id="tfhw"${ct&&ct.hol?' checked':''}> <b>休日出勤</b>（目標時間とは別に数えます）</label></div>
    <div class="r"><span id="tfh" class="note" style="margin:0"></span><button type="button" class="go" id="tfok" style="margin-left:auto;min-height:36px;padding:0 16px">この時間にする</button></div></div>`;
   openPop(el,`${m.name}さん ${d.d}日(${WD[d.wd]}) ${KIND[d.kind]}`,items,form);
   let cat=cat0;const q=id=>pop.querySelector(id);

@@ -522,6 +522,7 @@ async function push(){if(pushing){clearTimeout(pushT);pushT=setTimeout(push,800)
     else{setSync('⚠ 保存できませんでした');}
   }catch(e){dirty=true;setSync('⚠ 通信できません（あとで自動保存）');clearTimeout(pushT);pushT=setTimeout(push,15000);}
   pushing=false;}
+const PW='1211'; // 全店舗共通（パスコード入力は廃止）
 const oldServer=e=>/not found|見つかりません|is not a function|unknown/i.test(String(e&&e.message||e));
 function passModal(title,fields,onOk){const el=document.createElement('div');el.className='login';el.id='pwModal';el.style.zIndex=60;
   el.innerHTML=`<div class="lg"><h2></h2>${fields.map(f=>`<label>${f.l}<input type="${f.t||'password'}" data-k="${f.k}" autocomplete="${f.ac||'new-password'}" autocapitalize="off" value="${esc(f.v||'')}"></label>`).join('')}<div class="row2"><button class="go" id="pmOk">変える</button><button id="pmNo">やめる</button></div><p class="note" id="pmMsg" style="margin:0;color:var(--sun)"></p></div>`;
@@ -537,25 +538,23 @@ function changeStorePass(id0){const login=!STORE;passModal('お店のパスコ�
   else{STORE.pass=v.n1;if(!STORE.admin)try{localStorage.setItem(LS+':login',JSON.stringify({id:STORE.id,pass:v.n1}));}catch(e){}}
   toast('パスコードを変えました。ほかのスマホ・PCでは新しいパスコードで開いてください');return true;});}
 function storeBar(){const el=document.getElementById('storebar');if(!CLOUD||!STORE){el.hidden=true;return;}el.hidden=false;
-  el.innerHTML=`店舗 <b></b><span class="sync" id="sync">保存しました ✓</span><button class="chip" id="reopen">開き直す</button><button class="chip" id="toList" hidden>全店舗一覧へ</button><button class="chip" id="chpw">パスコード変更</button><button class="chip" id="logout">ログアウト</button>`;el.querySelector('b').textContent=STORE.id;
+  el.innerHTML=`店舗 <b></b><span class="sync" id="sync">保存しました ✓</span><button class="chip" id="reopen">開き直す</button><button class="chip" id="toList" hidden>全店舗一覧へ</button><button class="chip" id="logout">ログアウト</button>`;el.querySelector('b').textContent=STORE.id;
   el.querySelector('#reopen').onclick=()=>{if(dirty&&!confirm('まだ保存されていない変更があります。開き直しますか？'))return;openStore(STORE.id,STORE.pass,false);};
-  el.querySelector('#chpw').onclick=()=>{if(STORE.admin){toast('管理者で開いている時は、全店舗一覧の「パス変更」で変えてください');return;}changeStorePass();};
   el.querySelector('#logout').onclick=()=>{if(dirty&&!confirm('まだ保存されていない変更があります。ログアウトしますか？'))return;try{localStorage.removeItem(LS+':login');localStorage.removeItem(LS+':admin');}catch(e){}location.reload();};
   if(STORE.admin){const t=el.querySelector('#toList');t.hidden=false;t.onclick=()=>{if(dirty&&!confirm('まだ保存されていない変更があります。一覧に戻りますか？'))return;location.reload();};el.querySelector('b').textContent=STORE.id+'（管理者）';}}
 function loginView(msg){let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.className='login';document.body.appendChild(el);}
-  el.innerHTML=`<div class="lg"><h2>シフト作成</h2><p class="note" style="margin:0">お店ごとの「店舗ID」と「パスコード」を入れてください。同じIDとパスコードなら、どのスマホ・PCからでも同じデータが開けます。</p>
-  <p class="note" style="margin:0">はじめての人は、好きな店舗IDとパスコードを決めて「新しく作る」を押してください。</p>
-  <label>店舗ID（半角英数字）<input id="lgId" autocomplete="username" autocapitalize="off" placeholder="例 shibuya"></label>
-  <label>パスコード（4文字以上）<input id="lgPw" type="password" autocomplete="current-password"></label>
+  el.innerHTML=`<div class="lg"><h2>シフト作成</h2><p class="note" style="margin:0">お店の「店舗ID」を入れて「開く」。同じIDなら、どのスマホ・PCからでも同じシフトが開けます。</p>
+  <p class="note" style="margin:0">はじめての人は、好きな店舗ID（半角英数字。例 shibuya）を決めて「新しく作る」を押してください。</p>
+  <label>店舗ID（半角英数字）<input id="lgId" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="例 shibuya"></label>
+  <label id="lgPwBox" hidden>パスコード<input id="lgPw" type="password" autocomplete="current-password"></label>
   <div class="row2"><button class="go" id="lgOpen">開く</button><button id="lgMake">新しく作る</button></div><p class="note" id="lgMsg" style="margin:0;color:var(--sun)"></p><div id="lgNew"></div>
-  <div class="row2"><button class="chip" id="lgChpw">パスコードを変える</button><button class="chip" id="lgAdmin">管理者として全店舗を見る</button></div></div>`;
+  <button class="chip" id="lgAdmin" style="justify-self:start">管理者として全店舗を見る</button></div>`;
   let saved=null;try{saved=JSON.parse(localStorage.getItem(LS+':login')||'null');}catch(e){}
   if(saved){el.querySelector('#lgId').value=saved.id||'';}
   if(msg)el.querySelector('#lgMsg').textContent=msg;
   el.querySelector('#lgOpen').onclick=()=>{const id=el.querySelector('#lgId').value.trim().toLowerCase(),pw=el.querySelector('#lgPw').value;openStore(id,pw,false);};
-  el.querySelector('#lgPw').onkeydown=e=>{if(e.key==='Enter')el.querySelector('#lgOpen').click();};
+  el.querySelector('#lgPw').onkeydown=e=>{if(e.key==='Enter')el.querySelector('#lgOpen').click();};el.querySelector('#lgId').onkeydown=e=>{if(e.key==='Enter')el.querySelector('#lgOpen').click();};
   el.querySelector('#lgAdmin').onclick=()=>adminView();
-  el.querySelector('#lgChpw').onclick=()=>changeStorePass(el.querySelector('#lgId').value.trim().toLowerCase());
   el.querySelector('#lgMake').onclick=()=>{const id=el.querySelector('#lgId').value.trim().toLowerCase(),pw=el.querySelector('#lgPw').value;openStore(id,pw,false,false,true);};}
 async function adminView(ap){let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.className='login';document.body.appendChild(el);}
   try{ap=ap||JSON.parse(localStorage.getItem(LS+':admin')||'null');}catch(e){}
@@ -566,34 +565,35 @@ async function adminView(ap){let el=document.getElementById('login');if(!el){el=
   if(!r.ok){try{localStorage.removeItem(LS+':admin');}catch(e){}return adminView();}
   const fmt=t=>{if(!t)return '';const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${pad(d.getMinutes())}`;};
   const b=box(`<h2>全店舗（${r.stores.length}）</h2><div id="alist" style="display:grid;gap:8px"></div>
-   <h3 style="margin:8px 0 0;font-size:16px">店舗を作る／パスコードを変える</h3><p class="note" style="margin:0">店長さんには、ここで決めた店舗IDとパスコードを伝えるだけでOKです。</p>
-   <label>店舗ID（半角英数字）<input id="nid" autocapitalize="off"></label><label>パスコード（4文字以上）<input id="npw"></label>
-   <div class="row2"><button class="go" id="nok">保存</button><button id="aout">管理者をやめる</button></div><p class="note" id="amsg" style="margin:0;color:var(--sun)"></p>
-   <button class="chip" id="achpw" style="justify-self:start">管理者パスコードを変える</button>`);
+   <h3 style="margin:8px 0 0;font-size:16px">店舗を作る</h3><p class="note" style="margin:0">店長さんには、ここで作った店舗IDを伝えるだけでOKです（店長さんが自分で作ることもできます）。</p>
+   <label>店舗ID（半角英数字）<input id="nid" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+   <div class="row2"><button class="go" id="nok">作る</button><button id="aout">管理者をやめる</button></div><p class="note" id="amsg" style="margin:0;color:var(--sun)"></p>`);
   const list=b.querySelector('#alist');
   r.stores.forEach(st=>{const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px';
-    row.innerHTML=`<b style="flex:1"></b><span class="note" style="margin:0"></span><button class="chip">開く</button><button class="chip">パス変更</button>`;
+    row.innerHTML=`<b style="flex:1"></b><span class="note" style="margin:0"></span><button class="chip">開く</button><button class="chip">削除</button>`;
     row.querySelector('b').textContent=st.id;row.querySelector('span').textContent=fmt(st.updated);
-    const [o,c]=row.querySelectorAll('button');o.onclick=()=>openStore(st.id,ap,false,true);c.onclick=()=>{b.querySelector('#nid').value=st.id;b.querySelector('#npw').focus();};list.appendChild(row);});
+    const [o,c]=row.querySelectorAll('button');o.onclick=()=>openStore(st.id,ap,false,true);c.onclick=()=>delStore(ap,st.id);list.appendChild(row);});
   if(!r.stores.length)list.innerHTML='<p class="note" style="margin:0">まだ店舗がありません</p>';
-  b.querySelector('#achpw').onclick=()=>passModal('管理者パスコードを変える',[{k:'cur',l:'今の管理者パスコード',ac:'current-password'},{k:'n1',l:'新しい管理者パスコード（6文字以上）'},{k:'n2',l:'もう一度（確認）'}],async(v,msg)=>{
-    if(v.n1.length<6){msg('6文字以上にしてください');return;}if(v.n1!==v.n2){msg('1回目と2回目でちがいます');return;}
-    msg('変更中…');let q;try{q=await gs('adminChangePass',v.cur,v.n1);}catch(e){msg(oldServer(e)?'Google側の設定（Code.gs）の更新が必要です':'通信できませんでした');return;}
-    if(q.err==='pass'){msg('今の管理者パスコードが違います');return;}if(!q.ok){msg('変えられませんでした');return;}
-    try{localStorage.setItem(LS+':admin',JSON.stringify(v.n1));}catch(e){}toast('管理者パスコードを変えました');setTimeout(()=>adminView(v.n1),50);return true;});
   b.querySelector('#aout').onclick=()=>{try{localStorage.removeItem(LS+':admin');}catch(e){}loginView();};
-  b.querySelector('#nok').onclick=async()=>{const id=b.querySelector('#nid').value.trim().toLowerCase(),pw=b.querySelector('#npw').value,m=b.querySelector('#amsg');
-    if(!/^[a-z0-9_-]{2,30}$/.test(id))return m.textContent='店舗IDは半角の英字・数字で2〜30文字にしてください';if(pw.length<4)return m.textContent='パスコードは4文字以上にしてください';
+  b.querySelector('#nok').onclick=async()=>{const id=b.querySelector('#nid').value.trim().toLowerCase(),pw=PW,m=b.querySelector('#amsg');
+    if(!/^[a-z0-9_-]{2,30}$/.test(id))return m.textContent='店舗IDは半角の英字・数字で2〜30文字にしてください';if(r.stores.some(x=>x.id===id))return m.textContent='その店舗IDはもうあります';
     m.textContent='保存中…';let q;try{q=await gs('adminSetStore',ap,id,pw);}catch(e){return m.textContent='通信できませんでした';}
-    if(!q.ok)return m.textContent='保存できませんでした';toast(q.created?`${id} を作りました`:`${id} のパスコードを変えました`);adminView(ap);};}
+    if(!q.ok)return m.textContent='保存できませんでした';toast(`${id} を作りました`);adminView(ap);};}
+async function delStore(ap,id){
+  const v=prompt(`「${id}」を削除します。シフトのデータも全部消えて、元に戻せません。\n本当に消す時は、下に店舗ID「${id}」をもう一度入れてください。`);
+  if(v===null)return;if(v.trim().toLowerCase()!==id){toast('店舗IDが違うので、削除しませんでした');return;}
+  let q;try{q=await gs('adminDeleteStore',ap,id);}catch(e){if(oldServer(e)){alert(`今の設定では、アプリから削除できません。\n\nGoogleドライブの「シフト作成データ（消さないでください）」というスプレッドシートを開き、「stores」シートの「${id}」の行を、行ごと削除してください（左の行番号を長押し →「行を削除」）。`);return;}toast('通信できませんでした');return;}
+  if(!q.ok){toast('削除できませんでした');return;}toast(`${id} を削除しました`);adminView(ap);}
 async function openStore(id,pw,create,asAdmin,make){const el=document.getElementById('login');const msg=t=>{const m=el&&el.querySelector('#lgMsg');if(m)m.textContent=t;else if(t)toast(t);};
-  if(!/^[a-z0-9_-]{2,30}$/.test(id))return msg('店舗IDは半角の英字・数字で2〜30文字にしてください');if(pw.length<4)return msg('パスコードは4文字以上にしてください');
+  pw=pw||PW;
+  if(!/^[a-z0-9_-]{2,30}$/.test(id))return msg('店舗IDは半角の英字・数字で2〜30文字にしてください（例 shibuya）');
+  if(create&&!asAdmin&&!confirm(`店舗ID「${id}」で新しいお店を作ります。\nつづりは合っていますか？`))return msg('');
   msg('読み込み中…');let r;try{r=await gs('loadStore',id,pw,create);}catch(e){return msg('通信できませんでした。電波のよい所でもう一度押してください');}
   if(make&&r.err==='notfound')return openStore(id,pw,true);
   if(make&&r.err==='pass')return msg('この店舗IDはもう使われています。別のIDにしてください');
   if(make&&r.ok)toast('この店舗IDはもうあったので、そのお店を開きました');
   if(r.err==='notfound'){msg('');const nb=el.querySelector('#lgNew');nb.innerHTML=`<p class="note" style="margin:0 0 8px">「<b></b>」はまだありません。このIDとパスコードで新しいお店を作りますか？</p><button class="go" id="lgCreate" style="width:100%">新しく作る</button>`;nb.querySelector('b').textContent=id;nb.querySelector('#lgCreate').onclick=()=>openStore(id,pw,true);return;}
-  if(r.err==='pass')return msg('パスコードが違います');if(!r.ok)return msg('開けませんでした（'+(r.err||'エラー')+'）');
+  if(r.err==='pass'){const bx=el&&el.querySelector('#lgPwBox');if(bx&&bx.hidden){bx.hidden=false;return msg('このお店は前のパスコードで作られています。パスコードを入れて「開く」を押してください');}return msg('パスコードが違います');}if(!r.ok)return msg('開けませんでした（'+(r.err||'エラー')+'）');
   STORE={id,pass:pw,admin:!!asAdmin};REV=r.rev||0;dirty=false;if(!asAdmin)try{localStorage.setItem(LS+':login',JSON.stringify({id,pass:pw}));}catch(e){}
   let data=null;try{data=r.data?JSON.parse(r.data):null;}catch(e){}
   if(!data){try{const t=localStorage.getItem(LS);const o=t&&JSON.parse(t);if(r.created&&o&&o.members&&!o.sample&&confirm('この端末に入っているデータを、このお店に引き継ぎますか？'))data=o;}catch(e){}}
@@ -727,9 +727,9 @@ function viewHelp(){
   <div class="toc">${toc.map(([id,l],i)=>`<button class="chip" data-act="jump" data-id="man-${id}">${i+1}. ${l}</button>`).join('')}</div>
   ${sec('login',1,'はじめて開くとき',`<ol class="steps">
     <li><p>もらったURLをスマホで開く（ホーム画面に追加しておくと便利）</p></li>
-    <li><p><b>店舗ID</b>（半角英数字）と<b>パスコード</b>（4文字以上）を入れる</p></li>
-    <li><p>はじめては <kbd>新しく作る</kbd>、2回目からは <kbd>開く</kbd></p></li></ol>
-    <div class="tip">一度開いたスマホは、次から自動で開きます。同じIDとパスコードなら、別のスマホやPCでも同じシフトが見られます。<br>やめる時は上の <kbd>ログアウト</kbd>。</div>`)}
+    <li><p><b>店舗ID</b>（半角英数字。例 shibuya）を入れる。パスコードはいりません</p></li>
+    <li><p>はじめては <kbd>新しく作る</kbd>（つづりの確認が出ます）、2回目からは <kbd>開く</kbd></p></li></ol>
+    <div class="tip">一度開いたスマホは、次から自動で開きます。同じIDなら、別のスマホやPCでも同じシフトが見られます。<br>やめる時は上の <kbd>ログアウト</kbd>。<br><b>IDを間違えて作った時</b>は、正しいIDで作り直して、管理者に間違えたIDを消してもらってください。</div>`)}
   ${sec('flow',2,'毎月の流れ（4ステップ）',`<ol class="steps">
     <li><p>上の <kbd>‹</kbd> <kbd>›</kbd> で月を選び、<b>目標実働</b>（例 160h）と<b>公休</b>（日曜を含めた休みの数。例 8日）を入れる</p></li>
     <li><p><kbd>希望・有給</kbd> タブで、みんなの休み希望・早番/遅番希望・有給を入れる</p></li>
@@ -789,14 +789,13 @@ function viewHelp(){
     <dt>時間が「+0.5h」ずれる</dt><dd>中番だけ実働が半端（9.5h）なのが原因です。<kbd>自動作成</kbd> をもう一度押すか、その人の遅番の時間を1つ変えると合います</dd>
     <dt>「人が足りない」と出る</dt><dd>休み希望が重なっていないか確認。ダメならヘルプ列でヘルプを入れるか、3人回しにします</dd>
     <dt>「他の端末で更新されています」と出る</dt><dd>上の <kbd>開き直す</kbd> を押すと最新になります（2台で同時に直した時に出ます）</dd>
-    <dt>パスコードを変えたい</dt><dd>ログイン画面の <kbd>パスコードを変える</kbd>、または開いた後の店舗名の横の <kbd>パスコード変更</kbd> → 今のパスコードと新しいパスコード（2回）を入れる。ほかのスマホ・PCでは次から新しいパスコードで開きます</dd>
-    <dt>パスコードを忘れた</dt><dd>管理者に変えてもらってください（全店舗一覧の <kbd>パス変更</kbd>）</dd>
-    <dt>データが消えた？</dt><dd>同じ店舗IDとパスコードで開けば戻ります。データはスマホではなく、ネット上に保存されています</dd></dl>`)}
+    <dt>店舗IDを間違えて作った</dt><dd>正しいIDで <kbd>新しく作る</kbd> をやり直してください。間違えたIDは、管理者が全店舗一覧の <kbd>削除</kbd> で消します（入れたシフトは消えるので、正しいIDの方で入れ直し）</dd>
+    <dt>店舗IDを忘れた</dt><dd>管理者に聞いてください（全店舗一覧に全部出ています）</dd>
+    <dt>データが消えた？</dt><dd>同じ店舗IDで開けば戻ります。データはスマホではなく、ネット上に保存されています</dd></dl>`)}
   ${sec('admin',11,'管理者（全店舗を見る人）',`<ol class="steps">
     <li><p>ログイン画面の <kbd>管理者として全店舗を見る</kbd> → 管理者パスコード</p></li>
     <li><p>全店舗の一覧と最終更新が見られます。<kbd>開く</kbd> でそのお店のシフトを確認・修正</p></li>
-    <li><p>下の欄で <b>お店を作る</b>・<b>パスコードを変える</b>。店長さんにはIDとパスコードを伝えるだけでOK</p></li>
-    <li><p>いちばん下の <kbd>管理者パスコードを変える</kbd> で、管理者パスコードも変えられます</p></li></ol>`)}
+    <li><p>下の欄で <b>お店を作る</b>（店長さんにはIDを伝えるだけ）。間違えて作ったIDは <kbd>削除</kbd></p></li></ol>`)}
   </div>`;
 }
 function viewSet(){

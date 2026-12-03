@@ -196,6 +196,23 @@ function adminSetStore(ap, id, pass) {
   }
 }
 
+/** 管理者：店舗を削除する（行ごと消す） */
+function adminDeleteStore(ap, id) {
+  if (!adminOk_(ap)) { Utilities.sleep(1000); return { err: 'pass' }; }
+  id = norm_(id);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const sh = sheet_();
+    const row = findRow_(sh, id);
+    if (!row) return { err: 'notfound' };
+    sh.deleteRow(row);
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** 店長：自分のお店のパスコードを変える（今のパスコードが必要） */
 function changePass(id, pass, newPass) {
   id = norm_(id); pass = String(pass || ''); newPass = String(newPass || '');

@@ -56,6 +56,7 @@ main{padding-block:6px 56px}
 .p-LA,.p-L{background:var(--LA);color:var(--LAink)}
 .p-LB{background:var(--LB);color:var(--LBink)}
 .p-PL{background:var(--PL);color:var(--PLink)}
+.p-NY{background:var(--card);color:var(--PLink);box-shadow:inset 0 0 0 2px var(--PL);font-size:11px}
 .p-ROFF{background:var(--off);color:var(--offInk);font-weight:500}
 .p-OFF{background:var(--off);color:var(--offInk);font-weight:500}
 .p-WOFF{background:var(--card);color:var(--sun);box-shadow:inset 0 0 0 2px var(--PL)}
@@ -115,7 +116,7 @@ td.cnt{font-size:11px;white-space:nowrap}
 td.cnt span{display:inline-block;min-width:18px;border-radius:6px;margin:0 1px;font-weight:700;font-variant-numeric:tabular-nums;line-height:18px}
 td.cnt .E{background:var(--E);color:var(--Eink)}td.cnt .M{background:var(--M);color:var(--Mink)}td.cnt .L{background:var(--LA);color:var(--LAink)}
 td.cnt .short{background:var(--sun);color:#fff}
-.pop{position:fixed;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(120,60,100,.18);padding:10px;display:grid;gap:5px;min-width:13em}
+.pop{max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:fixed;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(120,60,100,.18);padding:10px;display:grid;gap:5px;min-width:13em}
 .p.hw{box-shadow:inset 0 0 0 2.5px var(--sun)!important}
 .p.tc{font-size:11px;letter-spacing:-.02em;box-shadow:inset 0 0 0 2px rgba(0,0,0,.10)}
 .pop .tf{display:grid;gap:8px;padding:6px;border:1.5px dashed var(--line);border-radius:12px;margin-bottom:4px}
@@ -232,8 +233,8 @@ const shiftOf=(k,c)=>parseT(c)||S.settings.shifts[k]?.[baseC(c)];
 const pcls=c=>{const t=parseT(c);return t?(t.cat==='L'?'LA':t.cat)+' tc'+(t.hol?' hw':''):c;};
 const shortOf=(k,c)=>c&&c[0]==='>'?shortOf(k,baseC(c)):parseT(c)?hm(parseT(c).s)+'-'+hm(parseT(c).e):CAT(c)==='L'?'遅'+lateH(k,c):(SHORT[c]??'');
 const nameOf=(k,c)=>c&&c[0]==='>'?'他店へヘルプ '+nameOf(k,baseC(c)):parseT(c)?`${NAME[parseT(c).cat]}（時間指定）`:CAT(c)==='L'?`遅番(${lateH(k,c)}時)`:NAME[c];
-const SHORT={E3:'早長',M3:'中長',E:'早',M:'中',LA:'遅13',LB:'遅14',L:'遅',OFF:'休',WOFF:'希休',PL:'有給',ROFF:'休',X:'在籍外',C:'－'};
-const WSHORT={OFF:'休希',E:'早希',L:'遅希',PL:'有給'};
+const SHORT={E3:'早長',M3:'中長',E:'早',M:'中',LA:'遅13',LB:'遅14',L:'遅',OFF:'休',WOFF:'希休',PL:'有給',NY:'年末休',ROFF:'休',X:'在籍外',C:'－'};
+const WSHORT={OFF:'休希',E:'早希',L:'遅希',PL:'有給',NY:'年末休'};
 const KIND={wd:'平日',we:'土曜・祝日',closed:'定休日',closedX:'年末年始休み（公休に含まない）'};
 const autoSt=(iso,wd,hol)=>/-12-(29|30|31)$/.test(iso)?'closedX':wd===0?'closed':(wd===6||hol)?'we':'wd';
 const parseT=c=>{const b=baseC(c);if(!b||!b.startsWith('T|'))return null;const a=b.split('|');return {cat:a[1],s:a[2],e:a[3],b:+a[4]||0,hol:a[5]==='H'};};
@@ -344,9 +345,9 @@ function trial(D,info,st,help,three){
   const reqA=D.map(d=>{if(d.kind==='closed')return {E:0,M:0,L:0,O:0};const r=three[d.iso]?{E:1,M:1,L:1,O:0}:{...st.req[d.kind],O:0};const c=CAT(help[d.iso]);if(c==='L')r.L=Math.max(1,r.L-1);else if(c==='E'||c==='M')r[c]=Math.max(0,r[c]-1);return r;});
   const reqOf=d=>reqA[d.i];const hasHelp=i=>!!CAT(help[D[i].iso])&&!three[D[i].iso];
   const reqT=d=>{const r=reqOf(d);return r.E+r.M+r.L;};
-  const g=info.map(x=>D.map(d=>{if(d.kind==='closed')return 'C';if(inRet(x.m,d.iso))return 'PL';if(inTail(x.m,d.iso))return 'ROFF';if(!inWork(x.m,d.iso))return 'X';const w=x.w[d.iso];if(x.outFix&&x.outFix[d.iso])return x.outFix[d.iso];return w==='PL'?'PL':w==='OFF'?'WOFF':'';}));
+  const g=info.map(x=>D.map(d=>{if(d.kind==='closed')return 'C';if(inRet(x.m,d.iso))return 'PL';if(inTail(x.m,d.iso))return 'ROFF';if(!inWork(x.m,d.iso))return 'X';const w=x.w[d.iso];if(x.outFix&&x.outFix[d.iso])return x.outFix[d.iso];return w==='PL'?'PL':w==='NY'?'NY':w==='OFF'?'WOFF':'';}));
   const fxO=(k,i)=>!!(info[k].outFix&&info[k].outFix[D[i].iso]);
-  const rest=(k,i)=>{if(i<0||i>=n)return ((D[0].wd+i)%7+7)%7===0;const c=g[k][i];return c==='C'||c==='OFF'||c==='WOFF'||c==='PL'||c==='X'||c==='ROFF';};
+  const rest=(k,i)=>{if(i<0||i>=n)return ((D[0].wd+i)%7+7)%7===0;const c=g[k][i];return c==='C'||c==='OFF'||c==='WOFF'||c==='PL'||c==='X'||c==='ROFF'||c==='NY';};
   const lb12=i=>help[D[i].iso]==='LB'||g.some(row=>row[i]==='LB');
   const fixedCat=(k,i)=>{const w=info[k].w[D[i].iso];return w==='E'||w==='L'?w:null;};
   const off0=(D[0].wd+6)%7;const weekOf=i=>Math.floor((i+off0)/7);
@@ -449,10 +450,10 @@ function memberInfo(v,D){
   return S.members.filter(m=>D.some(d=>act(m,d.iso))).map(m=>{
     const w=M.wishes[m.id]||{};const openAct=D.filter(d=>d.kind!=='closed'&&inWork(m,d.iso));const rPL=D.filter(d=>d.kind!=='closed'&&inRet(m,d.iso)).length;
     const ratio=openAll?openAct.length/openAll:0;
-    const pl=openAct.filter(d=>w[d.iso]==='PL').length,wOff=openAct.filter(d=>w[d.iso]==='OFF').length;
+    const pl=openAct.filter(d=>w[d.iso]==='PL').length,ny=openAct.filter(d=>w[d.iso]==='NY').length,wOff=openAct.filter(d=>w[d.iso]==='OFF').length;
     const tgt=ratio<1?Math.round((+m.target||M.target)*ratio):(+m.target||M.target);
     const rt=retTail(m),full=!!(rt&&rt.full&&rt.v===v&&m.end.startsWith(v)&&(!m.start||m.start<=D[0].iso)),T=+m.target||M.target;
-    return {m,w,rPL,pref:m.pref||parseNote(m.note),pl,openN:openAct.length,needOffTotal:Math.round(extraOff(v)*ratio)+pl,needOff:Math.max(0,Math.round(extraOff(v)*ratio)-wOff),tgtAll:full?T:tgt+rPL*st.plHours,tgtWork:full?T-(rPL+pl)*st.plHours:tgt-pl*st.plHours};
+    return {m,w,rPL,pref:m.pref||parseNote(m.note),pl,openN:openAct.length,needOffTotal:Math.round(extraOff(v)*ratio)+pl+ny,needOff:Math.max(0,Math.round(extraOff(v)*ratio)-wOff),tgtAll:full?T:tgt+rPL*st.plHours,tgtWork:full?T-(rPL+pl)*st.plHours:tgt-pl*st.plHours};
   });
 }
 function generate(){
@@ -475,12 +476,12 @@ function generate(){
 function cellCode(M,m,d){
   if(d.kind==='closed')return 'C';if(inRet(m,d.iso))return 'PL';if(inTail(m,d.iso))return 'ROFF';if(!inWork(m,d.iso))return 'X';
   const c=M.sched?.[m.id]?.[d.iso];const w=M.wishes[m.id]?.[d.iso];
-  if(w==='PL')return 'PL';if(c==='OFF'&&w==='OFF')return 'WOFF';if(c==='WOFF'&&w!=='OFF')return 'OFF';
+  if(w==='PL')return 'PL';if(w==='NY')return 'NY';if(c==='OFF'&&w==='OFF')return 'WOFF';if(c==='WOFF'&&w!=='OFF')return 'OFF';
   return c||'';
 }
 function stats(v,D){
   const M=mon(v),st=S.settings,info=memberInfo(v,D);
-  return info.map(x=>{let h=0,pl=0,off=0,out=0,nk=0,hw=0,hwh=0;const cn={E:0,M:0,L:0};D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c)){if(isHol(c)){hw++;hwh+=shH(shiftOf(d.kind,c));}else h+=shH(shiftOf(d.kind,c));}const ct=CAT(c);if(ct==='O')out++;else if(ct)cn[ct]++;if(c==='PL')pl++;if(c==='OFF'||c==='WOFF'||c==='ROFF'||(c==='C'&&!d.nk&&act(x.m,d.iso)))off++;if(c==='C'&&d.nk&&act(x.m,d.iso))nk++;});
+  return info.map(x=>{let h=0,pl=0,off=0,out=0,nk=0,hw=0,hwh=0;const cn={E:0,M:0,L:0};D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c)){if(isHol(c)){hw++;hwh+=shH(shiftOf(d.kind,c));}else h+=shH(shiftOf(d.kind,c));}const ct=CAT(c);if(ct==='O')out++;else if(ct)cn[ct]++;if(c==='PL')pl++;if(c==='OFF'||c==='WOFF'||c==='ROFF'||(c==='C'&&!d.nk&&act(x.m,d.iso)))off++;if((c==='C'&&d.nk&&act(x.m,d.iso))||c==='NY')nk++;});
     return {...x,h,plN:pl,off,nk,hw,hwh,restAll:off+pl,out,cn,total:h+pl*st.plHours};});
 }
 
@@ -618,10 +619,10 @@ function viewSched(){
   const body=D.map(d=>{
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length+(anyHelp?1:0)}">${d.nk?'年末年始休み（公休に含まない）':'定休日'}</td><td class="cnt"></td></tr>`;
     const hcode=helpOf(M,d.iso);const cnt={E:0,M:0,L:0};if(CAT(hcode))cnt[CAT(hcode)]++;
-    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(inRet(x.m,d.iso)?'PL':inTail(x.m,d.iso)?'ROFF':inWork(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=inWork(x.m,d.iso)?w[d.iso]:undefined;
+    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(inRet(x.m,d.iso)?'PL':inTail(x.m,d.iso)?'ROFF':inWork(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='NY'?'NY':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=inWork(x.m,d.iso)?w[d.iso]:undefined;
       if(CAT(c))cnt[CAT(c)]++;
       const mark=(ws==='E'||ws==='L')&&CAT(c)===ws?'<u>希</u>':'';const miss=M.sched&&(((ws==='E'||ws==='L')&&CAT(c)!==ws)||(ws==='OFF'&&c!=='WOFF'))?' miss':'';
-      return `<td class="c"${c==='X'||c==='ROFF'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${CAT(c)==='O'?'O o-'+CAT(baseC(c)):pcls(c)||'N'}${miss}">${inRet(x.m,d.iso)?'有給消化':CAT(c)==='O'?`<small>${isHol(c)?'休出・':''}ヘルプ</small>${shortOf(d.kind,c)}`:isHol(c)?`<small>休出</small>${shortOf(d.kind,c)}`:c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
+      return `<td class="c"${c==='X'||c==='ROFF'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${CAT(c)==='O'?'O o-'+CAT(baseC(c)):pcls(c)||'N'}${miss}">${inRet(x.m,d.iso)?'有給消化':CAT(c)==='O'?`<small>${isHol(c)?'休日出勤・':''}ヘルプ</small>${shortOf(d.kind,c)}`:isHol(c)?`<small>休日出勤</small>${shortOf(d.kind,c)}`:c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
     const r=reqDay(M,d);
     const ct=M.sched?['E','M','L'].map(k=>`<span class="${k}${cnt[k]<r[k]||(k!=='L'&&cnt[k]>r[k])?' short':''}" title="${NAME[k]}">${cnt[k]}</span>`).join(''):'';
     const lk=lackOf(d);const hc=`<td class="c" data-act="hcell" data-d="${d.iso}">${hcode?`<span class="p p-I hi-${CAT(hcode)}"><small>${esc(helpName(M,d.iso)||'ヘルプ')}</small>${shortOf(d.kind,hcode)}</span>`:lk?`<span class="p p-H">${Object.entries(lk).map(([c,n])=>(c==='L'?shortOf(d.kind,d.kind==='wd'?'LA':'L'):SHORT[c])+(n>1?'×'+n:'')).join('・')}不足</span>`:'<span class="p p-N">＋</span>'}</td>`;
@@ -636,10 +637,10 @@ function viewSched(){
 function viewWish(){
   const M=mon(ym),D=days(ym),st=S.settings,ms=S.members.filter(m=>D.some(d=>act(m,d.iso)));
   if(!ms.length)return `<p>メンバーがいません。「メンバー」タブで追加してください。</p>`;
-  const cnt=m=>{const v=Object.entries(M.wishes[m.id]||{}).filter(([iso])=>iso.startsWith(ym)&&inWork(m,iso)).map(([,x])=>x);return {off:v.filter(x=>x==='OFF').length,sh:v.filter(x=>x==='E'||x==='L').length,pl:v.filter(x=>x==='PL').length};};
-  const cards=ms.map(m=>{const c=cnt(m);return `<div class="sc"><b>${esc(m.name)}</b><div class="mt" style="margin-top:6px"><span class="dv ${c.off>=st.offWish?'good':''}">休み希望 ${c.off}/${st.offWish}</span><span class="dv ${c.sh>=st.shiftWish?'good':''}">番希望 ${c.sh}/${st.shiftWish}</span>${c.pl?`<span class="dv">有給 ${c.pl}</span>`:''}</div></div>`;}).join('');
+  const cnt=m=>{const v=Object.entries(M.wishes[m.id]||{}).filter(([iso])=>iso.startsWith(ym)&&inWork(m,iso)).map(([,x])=>x);return {off:v.filter(x=>x==='OFF').length,sh:v.filter(x=>x==='E'||x==='L').length,pl:v.filter(x=>x==='PL').length,ny:v.filter(x=>x==='NY').length};};
+  const cards=ms.map(m=>{const c=cnt(m);return `<div class="sc"><b>${esc(m.name)}</b><div class="mt" style="margin-top:6px"><span class="dv ${c.off>=st.offWish?'good':''}">休み希望 ${c.off}/${st.offWish}</span><span class="dv ${c.sh>=st.shiftWish?'good':''}">番希望 ${c.sh}/${st.shiftWish}</span>${c.pl?`<span class="dv">有給 ${c.pl}</span>`:''}${c.ny?`<span class="dv">年末年始休み ${c.ny}</span>`:''}</div></div>`;}).join('');
   const head=`<tr><th class="dcol">日付</th>${ms.map(m=>`<th title="${esc(m.name)}">${esc(short3(m.name))}</th>`).join('')}</tr>`;
-  const P={OFF:'WOFF',E:'E',L:'LA',PL:'PL'};
+  const P={OFF:'WOFF',E:'E',L:'LA',PL:'PL',NY:'NY'};
   const body=D.map(d=>{
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ms.length}">${d.nk?'年末年始休み（公休に含まない）':'定休日'}</td></tr>`;
     return `<tr class="${rowCls(d)}">${dayCell(d)}${ms.map(m=>{if(inRet(m,d.iso))return '<td><span class="p p-PL">有給消化</span></td>';if(inTail(m,d.iso))return '<td><span class="p p-ROFF">休</span></td>';if(!inWork(m,d.iso))return '<td><span class="p p-X">在籍外</span></td>';const c=(M.wishes[m.id]||{})[d.iso]||'';
@@ -720,6 +721,7 @@ function viewHelp(){
     ${P('OFF','休')}<span>休み（公休）</span>
     ${P('WOFF','希休')}<span>休み希望が通った日</span>
     ${P('PL','有給')}<span>有給</span>
+    ${P('NY','年末休')}<span>年末年始休み（公休とは別の、会社の休み）</span>
     <span class="p p-O o-L"><small>ヘルプ</small>遅13</span><span>他店へヘルプに行く日（時間はそのまま数える）</span>
     ${P('E3','早長')}<span>3人回しの日の長めの早番・中番</span>
     ${P('X','在籍外')}<span>入社前・退職後</span></div>
@@ -728,7 +730,7 @@ function viewHelp(){
     <li><p><kbd>シフト表</kbd> で直したいマスを押す</p></li>
     <li><p>早番・中番・遅番・休み・有給・他店ヘルプから選ぶ</p></li>
     <li><p>時間がふつうと違う時は、一番上の <b>「時間を手入力」</b> で番・始まり・終わり・休憩を入れて <kbd>この時間にする</kbd></p></li></ol>
-    <p style="margin-top:8px">休みの日に出てもらった時は、手入力で <b>「休日出勤」</b> にチェック。マスにピンクの枠と「休日出勤」が付き、時間は<b>目標（例 160h）とは別</b>に数えます（上のカードに「休日出勤◯日」と出ます）。</p>
+    <p style="margin-top:8px">休みの日に出てもらった時は、一番上の <b>「休日出勤」</b> にチェックしてから番を選びます（時間を変える時は手入力して <kbd>この時間にする</kbd>）。マスにピンクの枠と「休日出勤」が付き、時間は<b>目標（例 160h）とは別</b>に数えます（上のカードに「休日出勤◯日」と出ます）。</p>
     <div class="tip"><b>手入力した時間</b>と<b>他店ヘルプ</b>は、<kbd>自動作成</kbd> で作り直しても消えずに残ります。<br><b>日付を押す</b>と、その日を「平日／土曜・祝日／定休日（公休に入る）／<b>年末年始休み</b>（公休に入らない）」から選べます。</div>`)}
   ${sec('help',7,'ヘルプ（来る・行く）',`<dl>
     <dt>🙋 ヘルプが来る時</dt><dd>右はしの <kbd>ヘルプ</kbd> 列のマスを押す → 名前を入れて番を選ぶ（時間の手入力もOK）→ <kbd>自動作成</kbd> で作り直すと、その分ほかの人が休めます</dd>
@@ -740,7 +742,7 @@ function viewHelp(){
     <li>早番・中番・遅番の回数が<b>人によって偏らない</b>ようにする</li>
     <li>連続勤務は${S.settings.maxStreak}日まで。休み希望・早番/遅番希望を優先</li>
     <li>土祝の遅番は、${lateH('we','LB')}時始まりは<b>1人まで</b></li>
-    <li>12/29〜31 は最初から <b>年末年始休み</b>（公休には入りません）。ほかの日も、日付を押して「年末年始休み」を選べます</li></ul>`)}
+    <li><b>年末年始休み</b>（公休とは別）は2通り：<b>人ごと</b>はその人のマスを押して「年末年始休み」／<b>お店全体が休みの日</b>は日付を押して「年末年始休み」。12/29〜31 は最初からお店全体の年末年始休みです</li></ul>`)}
   ${sec('faq',9,'困ったとき',`<dl>
     <dt>時間が「+0.5h」ずれる</dt><dd>中番だけ実働が半端（9.5h）なのが原因です。<kbd>自動作成</kbd> をもう一度押すか、その人の遅番の時間を1つ変えると合います</dd>
     <dt>「人が足りない」と出る</dt><dd>休み希望が重なっていないか確認。ダメならヘルプ列でヘルプを入れるか、3人回しにします</dd>
@@ -784,16 +786,18 @@ pop.addEventListener('click',e=>{const b=e.target.closest('[data-pi]');if(!b)ret
 function cellMenu(el,mid,iso){
   const M=mon(ym),d=days(ym).find(z=>z.iso===iso),m=S.members.find(z=>z.id===mid),st=S.settings;
   const setCode=c=>{M.sched=M.sched||{};M.sched[mid]=M.sched[mid]||{};const w=(M.wishes[mid]=M.wishes[mid]||{});
-    if(c==='PL')w[iso]='PL';else if(w[iso]==='PL')delete w[iso];
+    if(c==='PL'||c==='NY')w[iso]=c;else if(w[iso]==='PL'||w[iso]==='NY')delete w[iso];
     M.sched[mid][iso]=c;save();render();};
   const col={E:'var(--E)',M:'var(--M)',E3:'var(--E)',M3:'var(--M)',LA:'var(--LA)',LB:'var(--LB)',L:'var(--LA)','>E':'var(--E)','>M':'var(--M)','>LA':'var(--LA)','>LB':'var(--LB)','>L':'var(--LA)'};
-  const items=[...dayCodes(M,d),...CODES[d.kind].map(c=>'>'+c)].map(c=>{const x=st.shifts[d.kind][baseC(c)];return {t:nameOf(d.kind,c),note:`${x.s}–${x.e}`,col:col[c],fn:()=>setCode(c)};});
-  items.push({t:M.wishes[mid]?.[iso]==='OFF'?'休み（希望休）':'休み',col:'var(--off)',fn:()=>setCode('OFF')},{t:'有給',note:`${fmtH(st.plHours)}h`,col:'var(--PL)',fn:()=>setCode('PL')});
+  const mk=c=>{const x=st.shifts[d.kind][baseC(c)];return {t:nameOf(d.kind,c),note:`${x.s}–${x.e}`,col:col[c],fn:()=>{if(document.getElementById('tfhw')?.checked){setCode((c[0]==='>'?'>':'')+`T|${CAT(baseC(c))}|${x.s}|${x.e}|${+x.b||0}|H`);toast('休日出勤を入れました（目標時間とは別に数えます）');}else setCode(c);}};};
+  const items=[...dayCodes(M,d).map(mk),
+    {t:M.wishes[mid]?.[iso]==='OFF'?'休み（希望休）':'休み',col:'var(--off)',fn:()=>setCode('OFF')},{t:'有給',note:`${fmtH(st.plHours)}h`,col:'var(--PL)',fn:()=>setCode('PL')},{t:'年末年始休み',note:'公休とは別',col:'var(--PL)',fn:()=>setCode('NY')},
+    ...CODES[d.kind].map(c=>'>'+c).map(mk)];
   const cur=M.sched?.[mid]?.[iso]||'',ct=parseT(cur),base=ct||shiftOf(d.kind,CAT(cur)&&CAT(cur)!=='O'?baseC(cur):(CAT(cur)==='O'?baseC(cur):'E'))||{s:'09:00',e:'18:00',b:60};
   const cat0=ct?ct.cat:(CAT(baseC(cur))||'E');
   const offNow=cur==='OFF'||cur==='WOFF'||cur==='';
   const form=`<div class="tf"><div class="r"><b>時間を手入力（急な変更・休日出勤）</b></div>
-   <label class="r" style="background:var(--warn);border-radius:10px;padding:8px 10px;font-size:15px"><input type="checkbox" id="tfhw" style="width:20px;height:20px"${(ct&&ct.hol)||(!ct&&offNow)?' checked':''}> <b>休日出勤</b><span class="note" style="margin:0">（目標時間とは別に数えます）</span></label>
+   <label class="r" style="background:var(--warn);border-radius:10px;padding:8px 10px;font-size:15px"><input type="checkbox" id="tfhw" style="width:20px;height:20px"${ct&&ct.hol?' checked':''}> <b>休日出勤</b><span class="note" style="margin:0">チェックして下の番を選ぶ</span></label>
    <div class="seg" id="tfc">${['E','M','L'].map(c=>`<button type="button" data-c="${c}" aria-pressed="${c===cat0}">${NAME[c]}</button>`).join('')}</div>
    <div class="r"><input type="time" id="tfs" value="${esc(base.s)}"> 〜 <input type="time" id="tfe" value="${esc(base.e)}"></div>
    <div class="r">休憩 <select id="tfb">${[0,30,45,60,90,120].map(v=>`<option value="${v}"${v===(+base.b||0)?' selected':''}>${v}分</option>`).join('')}</select> <label><input type="checkbox" id="tfo"${cur[0]==='>'?' checked':''}> 他店ヘルプ</label></div>
@@ -835,7 +839,7 @@ function wishMenu(el,mid,iso){
   const offN=v.filter(x=>x==='OFF').length,shN=v.filter(x=>x==='E'||x==='L').length;
   const other=S.members.find(o=>o.id!==mid&&M.wishes[o.id]?.[iso]==='OFF');
   const set=c=>{const ww=(M.wishes[mid]=M.wishes[mid]||{});if(c)ww[iso]=c;else delete ww[iso];
-    if(M.sched?.[mid]&&(c==='PL'||cur==='PL'))delete M.sched[mid][iso];save();render();};
+    if(M.sched?.[mid]&&(c==='PL'||cur==='PL'||c==='NY'||cur==='NY'))delete M.sched[mid][iso];save();render();};
   const offDis=offN>=st.offWish?`${st.offWish}日まで`:other?`${other.name}さんが希望済み`:'';
   const shDis=shN>=st.shiftWish?`合計${st.shiftWish}つまで`:'';
   const earlyN=S.members.filter(o=>o.id!==mid&&M.wishes[o.id]?.[iso]==='E').length;const eDis=shDis||(earlyN>=st.req[d.kind].E?`この日は早番${st.req[d.kind].E}人だけ`:'');const lDis=shDis;
@@ -844,6 +848,7 @@ function wishMenu(el,mid,iso){
     {t:'早番希望',col:'var(--E)',dis:!!eDis,note:eDis||`残り${st.shiftWish-shN}`,fn:()=>set('E')},
     {t:'遅番希望',col:'var(--LA)',dis:!!lDis,note:lDis||`残り${st.shiftWish-shN}`,fn:()=>set('L')},
     {t:'有給',col:'var(--PL)',fn:()=>set('PL')},
+    {t:'年末年始休み',note:'公休とは別',col:'var(--PL)',fn:()=>set('NY')},
     {t:'なし（消す）',dis:!cur,fn:()=>set('')}]);
 }
 

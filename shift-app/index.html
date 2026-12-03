@@ -10,7 +10,7 @@
    COLOUR blush-white ground, plum ink, butter early, mint middle, sky / lilac late, pink paid leave
    TYPE M PLUS Rounded 1c 800 + M PLUS Rounded 1c
    LAYOUT title and month controls, member summary cards, then the long day-by-day planner; phone: same, cards in 2 columns */
-:root{color-scheme:light dark;--bg:light-dark(#fff7fa,#1d1922);--card:light-dark(#ffffff,#28222f);--ink:light-dark(#4a3b52,#f3ecf7);--mute:light-dark(#9a879f,#b3a5b9);--line:light-dark(#f2e2ec,#3a3142);--accent:#ff9cbd;--accentInk:#5a1f3a;--E:#ffe7a1;--Eink:#7a5600;--M:#c4efd6;--Mink:#1f6b45;--LA:#cde2ff;--LAink:#2b5aa8;--LB:#e1dbff;--LBink:#5546a8;--PL:#ffcfdc;--PLink:#b0304f;--off:light-dark(#f5eef3,#332b39);--offInk:light-dark(#b5a3b5,#8c7d92);--sat:light-dark(#5b8fe0,#9dbdf5);--sun:light-dark(#e36a8e,#ff9cbd);--O:#ffffff;--warn:light-dark(#fff0f4,#3a2430);--good:light-dark(#2f9a66,#7fdcaa)}
+:root{color-scheme:light dark;--t3:light-dark(#efe9ff,#2f2842);--t3b:light-dark(#9b87e0,#8f7be0);--bg:light-dark(#fff7fa,#1d1922);--card:light-dark(#ffffff,#28222f);--ink:light-dark(#4a3b52,#f3ecf7);--mute:light-dark(#9a879f,#b3a5b9);--line:light-dark(#f2e2ec,#3a3142);--accent:#ff9cbd;--accentInk:#5a1f3a;--E:#ffe7a1;--Eink:#7a5600;--M:#c4efd6;--Mink:#1f6b45;--LA:#cde2ff;--LAink:#2b5aa8;--LB:#e1dbff;--LBink:#5546a8;--PL:#ffcfdc;--PLink:#b0304f;--off:light-dark(#f5eef3,#332b39);--offInk:light-dark(#b5a3b5,#8c7d92);--sat:light-dark(#5b8fe0,#9dbdf5);--sun:light-dark(#e36a8e,#ff9cbd);--O:#ffffff;--warn:light-dark(#fff0f4,#3a2430);--good:light-dark(#2f9a66,#7fdcaa)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -115,6 +115,10 @@ td.cl{font-size:12px;color:var(--offInk);background:var(--off);border-radius:8px
 td.cnt{font-size:11px;white-space:nowrap}
 td.cnt span{display:inline-block;min-width:18px;border-radius:6px;margin:0 1px;font-weight:700;font-variant-numeric:tabular-nums;line-height:18px}
 td.cnt .E{background:var(--E);color:var(--Eink)}td.cnt .M{background:var(--M);color:var(--Mink)}td.cnt .L{background:var(--LA);color:var(--LAink)}
+tr.three>td{background:var(--t3)}
+tr.three>td:first-child{box-shadow:inset 4px 0 0 var(--t3b)}
+td.dc em.e3{background:var(--t3b);color:#fff}
+td.cnt .t3{background:var(--t3b);color:#fff;padding:0 6px;font-size:11px}
 td.cnt .short{background:var(--sun);color:#fff}
 .pop{max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:fixed;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(120,60,100,.18);padding:10px;display:grid;gap:5px;min-width:13em}
 .p.hw{box-shadow:inset 0 0 0 2.5px var(--sun)!important}
@@ -585,7 +589,7 @@ function renderLegend(){
   const lg=(c,label,pre,x)=>`<span><b class="p p-${c}" style="min-width:3em;height:24px">${label}</b>${pre}${esc(x.s)}–${esc(x.e)}・${fmtH(shH(x))}h</span>`;
   $('legend').innerHTML=[lg('E','早','',sh.wd.E),lg('M','中','平日 ',sh.wd.M),lg('LA',shortOf('wd','LA'),'',sh.wd.LA),lg('LB',shortOf('wd','LB'),'',sh.wd.LB),lg('M','中','土祝 ',sh.we.M),lg('L',shortOf('we','L'),'土祝 ',sh.we.L),lg('LB',shortOf('we','LB'),'土祝 調整用 ',sh.we.LB)].join('')+`<span><b class="p p-E3" style="min-width:3em;height:24px">早長</b><b class="p p-M3" style="min-width:3em;height:24px">中長</b>3人回し 平日 ${esc(sh.wd.E3.s)}–${esc(sh.wd.E3.e)}／${esc(sh.wd.M3.s)}–${esc(sh.wd.M3.e)}・土祝 ${esc(sh.we.E3.s)}–${esc(sh.we.E3.e)}／${esc(sh.we.M3.s)}–${esc(sh.we.M3.e)}</span>`+`<span><b class="p p-PL" style="min-width:3em;height:24px">有給</b>${fmtH(S.settings.plHours)}h換算</span>`;
 }
-function dayCell(d){return `<td class="dc" data-act="day" data-d="${d.iso}" title="${esc(d.hol||KIND[d.st]||KIND[d.kind])}（押すと日の種類を選べます）"><b>${d.d}</b><i>${WD[d.wd]}</i>${isThree(mon(ym),d.iso)?'<em>3人回し</em>':''}${d.ov?'<s>変更</s>':d.hol?`<s>${esc(d.hol)}</s>`:''}</td>`;}
+function dayCell(d,is3){return `<td class="dc" data-act="day" data-d="${d.iso}" title="${esc(d.hol||KIND[d.st]||KIND[d.kind])}（押すと日の種類を選べます）"><b>${d.d}</b><i>${WD[d.wd]}</i>${is3||isThree(mon(ym),d.iso)?'<em class="e3">3人回し</em>':''}${d.ov?'<s>変更</s>':d.hol?`<s>${esc(d.hol)}</s>`:''}</td>`;}
 function rowCls(d){return `w${d.wd} k-${d.kind}${d.hol?' hol':''}${d.kind==='closed'?' closed':''}`;}
 const short3=n=>{const a=[...String(n)];return a.length>4?a.slice(0,4).join(''):n;};
 function viewSched(){
@@ -623,10 +627,10 @@ function viewSched(){
       if(CAT(c))cnt[CAT(c)]++;
       const mark=(ws==='E'||ws==='L')&&CAT(c)===ws?'<u>希</u>':'';const miss=M.sched&&(((ws==='E'||ws==='L')&&CAT(c)!==ws)||(ws==='OFF'&&c!=='WOFF'))?' miss':'';
       return `<td class="c"${c==='X'||c==='ROFF'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${CAT(c)==='O'?'O o-'+CAT(baseC(c)):pcls(c)||'N'}${miss}">${inRet(x.m,d.iso)?'有給消化':CAT(c)==='O'?`<small>${isHol(c)?'休日出勤・':''}ヘルプ</small>${shortOf(d.kind,c)}`:isHol(c)?`<small>休日出勤</small>${shortOf(d.kind,c)}`:c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
-    const r=reqDay(M,d);
-    const ct=M.sched?['E','M','L'].map(k=>`<span class="${k}${cnt[k]<r[k]||(k!=='L'&&cnt[k]>r[k])?' short':''}" title="${NAME[k]}">${cnt[k]}</span>`).join(''):'';
-    const lk=lackOf(d);const hc=`<td class="c" data-act="hcell" data-d="${d.iso}">${hcode?`<span class="p p-I hi-${CAT(hcode)}"><small>${esc(helpName(M,d.iso)||'ヘルプ')}</small>${shortOf(d.kind,hcode)}</span>`:lk?`<span class="p p-H">${Object.entries(lk).map(([c,n])=>(c==='L'?shortOf(d.kind,d.kind==='wd'?'LA':'L'):SHORT[c])+(n>1?'×'+n:'')).join('・')}不足</span>`:'<span class="p p-N">＋</span>'}</td>`;
-    return `<tr class="${rowCls(d)}">${dayCell(d)}${cells}${hc}<td class="cnt">${ct}</td></tr>`;}).join('');
+    const r=reqDay(M,d);const tot=cnt.E+cnt.M+cnt.L,is3=!!M.sched&&(isThree(M,d.iso)||(tot===3&&cnt.E>=1&&cnt.M>=1&&cnt.L>=1));
+    const ct=is3?'<span class="t3">3人回し</span>':M.sched?['E','M','L'].map(k=>`<span class="${k}${cnt[k]<r[k]||(k!=='L'&&cnt[k]>r[k])?' short':''}" title="${NAME[k]}">${cnt[k]}</span>`).join(''):'';
+    const lk=is3?null:lackOf(d);const hc=`<td class="c" data-act="hcell" data-d="${d.iso}">${hcode?`<span class="p p-I hi-${CAT(hcode)}"><small>${esc(helpName(M,d.iso)||'ヘルプ')}</small>${shortOf(d.kind,hcode)}</span>`:lk?`<span class="p p-H">${Object.entries(lk).map(([c,n])=>(c==='L'?shortOf(d.kind,d.kind==='wd'?'LA':'L'):SHORT[c])+(n>1?'×'+n:'')).join('・')}不足</span>`:'<span class="p p-N">＋</span>'}</td>`;
+    return `<tr class="${rowCls(d)}${is3?' three':''}">${dayCell(d,is3)}${cells}${hc}<td class="cnt">${ct}</td></tr>`;}).join('');
   const open=D.filter(d=>d.kind!=='closed').length,hol=D.filter(d=>d.hol&&d.kind!=='closed').map(d=>`${d.d}日 ${d.hol}`);
   return `${sample}<div class="sum">${cards}${helpCard}</div>
   ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">まだ作成していません。希望・有給を入れてから「自動作成」を押してください。</p>'}

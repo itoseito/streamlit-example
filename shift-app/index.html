@@ -577,18 +577,13 @@ async function adminView(ap){let el=document.getElementById('login');if(!el){el=
   const b=box(`<h2>全店舗（${r.stores.length}）</h2><div id="alist" style="display:grid;gap:8px"></div>
    <h3 style="margin:8px 0 0;font-size:16px">店舗を作る</h3><p class="note" style="margin:0">店長さんには、ここで作った店舗IDを伝えるだけでOKです（店長さんが自分で作ることもできます）。</p>
    <label>店舗ID（半角英数字）<input id="nid" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-   <div class="row2"><button class="go" id="nok">作る</button><button id="aout">管理者をやめる</button></div><p class="note" id="amsg" style="margin:0;color:var(--sun)"></p>
-   <h3 style="margin:8px 0 0;font-size:16px">古いお店のパスコード</h3><p class="note" style="margin:0">前にパスコードを決めて作ったお店は、店舗IDだけでは開けません。下を押すと、全店舗が店舗IDだけで開けるようになります（何回押しても大丈夫）。</p>
-   <button id="nopw">全店舗のパスコードをなくす</button>`);
+   <div class="row2"><button class="go" id="nok">作る</button><button id="aout">管理者をやめる</button></div><p class="note" id="amsg" style="margin:0;color:var(--sun)"></p>`);
   const list=b.querySelector('#alist');
   r.stores.forEach(st=>{const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px';
     row.innerHTML=`<b style="flex:1"></b><span class="note" style="margin:0"></span><button class="chip">開く</button><button class="chip">削除</button>`;
     row.querySelector('b').textContent=st.id;row.querySelector('span').textContent=fmt(st.updated);
     const [o,c]=row.querySelectorAll('button');o.onclick=()=>openStore(st.id,ap,false,true);c.onclick=()=>delStore(ap,st.id);list.appendChild(row);});
   if(!r.stores.length)list.innerHTML='<p class="note" style="margin:0">まだ店舗がありません</p>';
-  b.querySelector('#nopw').onclick=async()=>{const m=b.querySelector('#amsg');let ok=0,ng=0;m.textContent='変更中…';
-    for(const st of r.stores){try{const q=await gs('adminSetStore',ap,st.id,PW);q&&q.ok?ok++:ng++;}catch(e){ng++;}}
-    m.textContent=ng?`${ok}店舗はOK、${ng}店舗は変えられませんでした。もう一度押してください`:`${ok}店舗とも、店舗IDだけで開けるようになりました`;};
   b.querySelector('#aout').onclick=()=>{try{localStorage.removeItem(LS+':admin');}catch(e){}loginView();};
   b.querySelector('#nok').onclick=async()=>{const id=b.querySelector('#nid').value.trim().toLowerCase(),pw=PW,m=b.querySelector('#amsg');
     if(!/^[a-z0-9_-]{2,30}$/.test(id))return m.textContent='店舗IDは半角の英字・数字で2〜30文字にしてください';if(r.stores.some(x=>x.id===id))return m.textContent='その店舗IDはもうあります';
@@ -608,7 +603,7 @@ async function openStore(id,pw,create,asAdmin,make){const el=document.getElement
   if(make&&r.err==='pass')return msg('この店舗IDはもう使われています。別のIDにしてください');
   if(make&&r.ok)return msg('この店舗IDはもう使われています。別のIDにしてください（自分のお店なら「戻る」を押して「開く」から）');
   if(r.err==='notfound'){msg('');const nb=el.querySelector('#lgNew');nb.innerHTML=`<p class="note" style="margin:0 0 8px">「<b></b>」はまだありません。このIDとパスコードで新しいお店を作りますか？</p><button class="go" id="lgCreate" style="width:100%">新しく作る</button>`;nb.querySelector('b').textContent=id;nb.querySelector('#lgCreate').onclick=()=>openStore(id,pw,true);return;}
-  if(r.err==='pass')return msg('このお店は古い設定のままなので開けません。管理者に「全店舗のパスコードをなくす」を押してもらってください');if(!r.ok)return msg('開けませんでした（'+(r.err||'エラー')+'）');
+  if(r.err==='pass')return msg('このお店は開けませんでした。管理者に連絡してください');if(!r.ok)return msg('開けませんでした（'+(r.err||'エラー')+'）');
   STORE={id,pass:pw,admin:!!asAdmin};REV=r.rev||0;dirty=false;if(!asAdmin)try{localStorage.setItem(LS+':login',JSON.stringify({id,pass:pw}));}catch(e){}
   let data=null;try{data=r.data?JSON.parse(r.data):null;}catch(e){}
   if(!data){try{const t=localStorage.getItem(LS);const o=t&&JSON.parse(t);if(r.created&&o&&o.members&&!o.sample&&confirm('この端末に入っているデータを、このお店に引き継ぎますか？'))data=o;}catch(e){}}

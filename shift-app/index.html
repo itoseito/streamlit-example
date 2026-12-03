@@ -120,8 +120,10 @@ tr.three>td:first-child{box-shadow:inset 4px 0 0 var(--t3b)}
 td.dc em.e3{background:var(--t3b);color:#fff}
 td.cnt .t3{background:var(--t3b);color:#fff;padding:0 6px;font-size:11px}
 td.cnt .short{background:var(--sun);color:#fff}
-.pop{max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:fixed;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(120,60,100,.18);padding:10px;display:grid;gap:5px;min-width:13em}
+.pop{max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:fixed;z-index:20;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 30px rgba(120,60,100,.18);padding:10px;display:grid;gap:5px;min-width:13em;max-width:calc(100vw - 16px);box-sizing:border-box}
 .p.hw{box-shadow:inset 0 0 0 2.5px var(--sun)!important}
+.p.pin{position:relative}.p.pin::after{content:'📌';position:absolute;top:-7px;right:-7px;font-size:11px;line-height:1}
+.dp{display:grid;gap:6px;margin:4px 2px 8px}.dp .dr{display:flex;align-items:center;gap:8px}.dp .dr b{min-width:4em;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dp select{flex:1;min-width:0;min-height:36px;font-size:15px}
 .p.tc{font-size:11px;letter-spacing:-.02em;box-shadow:inset 0 0 0 2px rgba(0,0,0,.10)}
 .pop .tf{display:grid;gap:8px;padding:6px;border:1.5px dashed var(--line);border-radius:12px;margin-bottom:4px}
 .pop .tf .r{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
@@ -187,7 +189,7 @@ td.cnt .short{background:var(--sun);color:#fff}
 <div class="band"><div class="wrap">
 <header>
   <div class="hd1">
-    <div><h1>シフト作成<small></small></h1><p class="sub">希望を入れて「自動作成」。マスを押すと手で直せます。</p><div class="storebar" id="storebar" hidden></div></div>
+    <div><h1>シフト作成<small></small></h1><p class="sub">希望を入れて「自動作成」。マスを押すと手で直せます（📌 先に決めた所は残ります）。</p><div class="storebar" id="storebar" hidden></div></div>
     <div class="mon"><button class="ic" data-act="prev" aria-label="前の月">‹</button><span id="monLbl"></span><button class="ic" data-act="next" aria-label="次の月">›</button></div>
   </div>
   <div class="ctl">
@@ -349,13 +351,13 @@ function trial(D,info,st,help,three){
   const reqA=D.map(d=>{if(d.kind==='closed')return {E:0,M:0,L:0,O:0};const r=three[d.iso]?{E:1,M:1,L:1,O:0}:{...st.req[d.kind],O:0};const c=CAT(help[d.iso]);if(c==='L')r.L=Math.max(1,r.L-1);else if(c==='E'||c==='M')r[c]=Math.max(0,r[c]-1);return r;});
   const reqOf=d=>reqA[d.i];const hasHelp=i=>!!CAT(help[D[i].iso])&&!three[D[i].iso];
   const reqT=d=>{const r=reqOf(d);return r.E+r.M+r.L;};
-  const g=info.map(x=>D.map(d=>{if(d.kind==='closed')return 'C';if(inRet(x.m,d.iso))return 'PL';if(inTail(x.m,d.iso))return 'ROFF';if(!inWork(x.m,d.iso))return 'X';const w=x.w[d.iso];if(x.outFix&&x.outFix[d.iso])return x.outFix[d.iso];return w==='PL'?'PL':w==='NY'?'NY':w==='OFF'?'WOFF':'';}));
+  const g=info.map(x=>D.map(d=>{if(d.kind==='closed')return 'C';if(inRet(x.m,d.iso))return 'PL';if(inTail(x.m,d.iso))return 'ROFF';if(!inWork(x.m,d.iso))return 'X';const w=x.w[d.iso];if(x.outFix&&x.outFix[d.iso]){const c=x.outFix[d.iso];return three[d.iso]&&(c==='E'||c==='M')?c+'3':!three[d.iso]&&(c==='E3'||c==='M3')?c[0]:c;}return w==='PL'?'PL':w==='NY'?'NY':w==='OFF'?'WOFF':'';}));
   const fxO=(k,i)=>!!(info[k].outFix&&info[k].outFix[D[i].iso]);
   const rest=(k,i)=>{if(i<0||i>=n)return ((D[0].wd+i)%7+7)%7===0;const c=g[k][i];return c==='C'||c==='OFF'||c==='WOFF'||c==='PL'||c==='X'||c==='ROFF'||c==='NY';};
   const lb12=i=>help[D[i].iso]==='LB'||g.some(row=>row[i]==='LB');
   const fixedCat=(k,i)=>{const w=info[k].w[D[i].iso];return w==='E'||w==='L'?w:null;};
   const off0=(D[0].wd+6)%7;const weekOf=i=>Math.floor((i+off0)/7);
-  const avail=D.map((d,i)=>g.reduce((s,row,k)=>s+(row[i]===''||(fxO(k,i)&&CAT(row[i])!=='O')?1:0),0));
+  const avail=D.map((d,i)=>g.reduce((s,row,k)=>s+(row[i]===''||(fxO(k,i)&&CAT(row[i])&&CAT(row[i])!=='O')?1:0),0));
   const offCnt=D.map((d,i)=>g.reduce((s,row)=>s+(row[i]==='WOFF'?1:0),0));
   const need=info.map(x=>x.needOff);
   const offScore=(k,i)=>{
@@ -377,7 +379,7 @@ function trial(D,info,st,help,three){
       g[k][bi]='OFF';avail[bi]--;offCnt[bi]++;need[k]--;
     }
   }
-  const hours=info.map((x,k)=>{let h=0;for(let i=0;i<n;i++)if(fxO(k,i))h+=hrs(D[i].kind,g[k][i]);return h;});const left=g.map(row=>row.filter(c=>c==='').length);
+  const hours=info.map((x,k)=>{let h=0;for(let i=0;i<n;i++)if(fxO(k,i)&&CAT(g[k][i]))h+=hrs(D[i].kind,g[k][i]);return h;});const left=g.map(row=>row.filter(c=>c==='').length);
   const tot={E:0,M:0,L:0};D.forEach((d,i)=>{if(d.kind==='closed')return;const r=reqA[i];tot.E+=r.E;tot.M+=r.M;tot.L+=r.L;});const tt=tot.E+tot.M+tot.L||1;
   const wN=left.slice();const expC=wN.map(w=>({E:w*tot.E/tt,M:w*tot.M/tt,L:w*tot.L/tt}));const cc=info.map(()=>({E:0,M:0,L:0,O:0}));
   for(let i=0;i<n;i++){
@@ -432,14 +434,14 @@ function trial(D,info,st,help,three){
   const frac=k=>{let h=0;for(let i=0;i<n;i++){const c=g[k][i];if(CAT(c))h+=hrs(D[i].kind,c);}return Math.abs(((h-info[k].tgtWork)%1+1)%1-0.5)<0.01;};
   for(let rep=0;rep<3;rep++)for(let a=0;a<K;a++){
     if(!frac(a))continue;
-    for(let i=0;i<n;i++){const c=g[a][i],d=D[i];if((c!=='E'&&c!=='M')||fixedCat(a,i))continue;
+    for(let i=0;i<n;i++){const c=g[a][i],d=D[i];if((c!=='E'&&c!=='M')||fixedCat(a,i)||fxO(a,i))continue;
       let cnt=0;for(let k=0;k<K;k++)if(CAT(g[k][i])===c)cnt++;if(cnt<=reqA[i][c])continue;
       const sa=g[a].slice(),before=cost[a];g[a][i]=c==='E'?'M':'E';cost[a]=mcost(a);tog(a);
       if(cost[a]<before-1e-9)break;g[a]=sa;cost[a]=mcost(a);}
   }
   for(let rep=0;rep<3;rep++)for(let a=0;a<K;a++)for(let b=a+1;b<K;b++){
     if(!frac(a)||!frac(b))continue;
-    for(let i=0;i<n;i++){const ca=g[a][i],cb=g[b][i];if(!((ca==='E'&&cb==='M')||(ca==='M'&&cb==='E'))||fixedCat(a,i)||fixedCat(b,i))continue;
+    for(let i=0;i<n;i++){const ca=g[a][i],cb=g[b][i];if(!((ca==='E'&&cb==='M')||(ca==='M'&&cb==='E'))||fixedCat(a,i)||fixedCat(b,i)||fxO(a,i)||fxO(b,i))continue;
       const sa=g[a].slice(),sb=g[b].slice(),before=cost[a]+cost[b];
       g[a][i]=cb;g[b][i]=ca;cost[a]=mcost(a);cost[b]=mcost(b);tog(a);tog(b);
       if(cost[a]+cost[b]<before-1e-9)break;
@@ -465,7 +467,9 @@ function generate(){
   if(!info.length){toast('先にメンバーを登録してください');return;}
   M.three=M.three||{};for(const k in M.three)if(M.three[k]==='auto')delete M.three[k];
   const hmap={};D.forEach(d=>{const h=helpOf(M,d.iso);if(h)hmap[d.iso]=h;});
-  info.forEach(x=>{const o={};const row=M.sched?.[x.m.id]||{};D.forEach(d=>{const c=row[d.iso];if(d.kind!=='closed'&&inWork(x.m,d.iso)&&c&&(CAT(c)==='O'||parseT(c)))o[d.iso]=c;});x.outFix=o;});
+  info.forEach(x=>{const o={};const row=M.sched?.[x.m.id]||{},pr=M.pin?.[x.m.id]||{};let pOff=0;D.forEach(d=>{if(d.kind==='closed'||!inWork(x.m,d.iso))return;const w=x.w[d.iso];if(w==='PL'||w==='NY')return;let c=pr[d.iso];
+    if(c){if(c==='OFF'||c==='WOFF'){if(w==='OFF')c='WOFF';else{c='OFF';pOff++;}}o[d.iso]=c;return;}
+    c=row[d.iso];if(c&&(CAT(c)==='O'||parseT(c)))o[d.iso]=c;});x.outFix=o;x.needOff=Math.max(0,x.needOff-pOff);});
   const run=()=>{const th={};D.forEach(d=>{if(isThree(M,d.iso))th[d.iso]=1;});let best=null;for(let t=0;t<S.settings.trials;t++){const r=trial(D,info,S.settings,hmap,th);if(!best||r.cost<best.cost)best=r;}return best;};
   let best=run();
   if(S.settings.auto3===true){let added=0;D.forEach(d=>{if(d.kind==='closed'||M.three[d.iso]||helpOf(M,d.iso))return;const r=S.settings.req[d.kind];const cnt={E:0,M:0,L:0};best.g.forEach(row=>{const c=CAT(row[d.i]);if(c)cnt[c]++;});
@@ -473,7 +477,7 @@ function generate(){
   M.undo=M.sched?JSON.stringify(M.sched):null;
   const sched={};
   info.forEach((x,k)=>{const row={};D.forEach(d=>{if(d.kind!=='closed')row[d.iso]=best.g[k][d.i];});sched[x.m.id]=row;});
-  M.sched=sched;save();render();toast('作成しました。気になるセルは押して直せます');
+  M.sched=sched;save();render();toast(pinCount(M)?'作成しました（📌のマスはそのまま残しています）':'作成しました。気になるセルは押して直せます');
 }
 
 /* ---------- 集計 ---------- */
@@ -623,18 +627,18 @@ function viewSched(){
   const body=D.map(d=>{
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length+(anyHelp?1:0)}">${d.nk?'年末年始休み（公休に含まない）':'定休日'}</td><td class="cnt"></td></tr>`;
     const hcode=helpOf(M,d.iso);const cnt={E:0,M:0,L:0};if(CAT(hcode))cnt[CAT(hcode)]++;
-    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(inRet(x.m,d.iso)?'PL':inTail(x.m,d.iso)?'ROFF':inWork(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='NY'?'NY':w[d.iso]==='OFF'?'WOFF':''):'X');const ws=inWork(x.m,d.iso)?w[d.iso]:undefined;
+    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(inRet(x.m,d.iso)?'PL':inTail(x.m,d.iso)?'ROFF':inWork(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='NY'?'NY':(pc=>pc==='OFF'&&w[d.iso]==='OFF'?'WOFF':pc)(pinOf(M,x.m.id,d.iso))||(w[d.iso]==='OFF'?'WOFF':'')):'X');const pn=inWork(x.m,d.iso)&&c!=='PL'&&c!=='NY'&&!!pinOf(M,x.m.id,d.iso);const ws=inWork(x.m,d.iso)?w[d.iso]:undefined;
       if(CAT(c))cnt[CAT(c)]++;
       const mark=(ws==='E'||ws==='L')&&CAT(c)===ws?'<u>希</u>':'';const miss=M.sched&&(((ws==='E'||ws==='L')&&CAT(c)!==ws)||(ws==='OFF'&&c!=='WOFF'))?' miss':'';
-      return `<td class="c"${c==='X'||c==='ROFF'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${CAT(c)==='O'?'O o-'+CAT(baseC(c)):pcls(c)||'N'}${miss}">${inRet(x.m,d.iso)?'有給消化':CAT(c)==='O'?`<small>${isHol(c)?'休日出勤・':''}ヘルプ</small>${shortOf(d.kind,c)}`:isHol(c)?`<small>休日出勤</small>${shortOf(d.kind,c)}`:c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
-    const r=reqDay(M,d);const tot=cnt.E+cnt.M+cnt.L,is3=!!M.sched&&(isThree(M,d.iso)||(tot===3&&cnt.E>=1&&cnt.M>=1&&cnt.L>=1));
+      return `<td class="c"${c==='X'||c==='ROFF'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${CAT(c)==='O'?'O o-'+CAT(baseC(c)):pcls(c)||'N'}${miss}${pn?' pin':''}">${inRet(x.m,d.iso)?'有給消化':CAT(c)==='O'?`<small>${isHol(c)?'休日出勤・':''}ヘルプ</small>${shortOf(d.kind,c)}`:isHol(c)?`<small>休日出勤</small>${shortOf(d.kind,c)}`:c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
+    const r=reqDay(M,d);const tot=cnt.E+cnt.M+cnt.L,is3=isThree(M,d.iso)||(!!M.sched&&(tot===3&&cnt.E>=1&&cnt.M>=1&&cnt.L>=1));
     const ct=is3?'<span class="t3">3人回し</span>':M.sched?['E','M','L'].map(k=>`<span class="${k}${cnt[k]<r[k]||(k!=='L'&&cnt[k]>r[k])?' short':''}" title="${NAME[k]}">${cnt[k]}</span>`).join(''):'';
     const lk=is3?null:lackOf(d);const hc=`<td class="c" data-act="hcell" data-d="${d.iso}">${hcode?`<span class="p p-I hi-${CAT(hcode)}"><small>${esc(helpName(M,d.iso)||'ヘルプ')}</small>${shortOf(d.kind,hcode)}</span>`:lk?`<span class="p p-H">${Object.entries(lk).map(([c,n])=>(c==='L'?shortOf(d.kind,d.kind==='wd'?'LA':'L'):SHORT[c])+(n>1?'×'+n:'')).join('・')}不足</span>`:'<span class="p p-N">＋</span>'}</td>`;
     return `<tr class="${rowCls(d)}${is3?' three':''}">${dayCell(d,is3)}${cells}${hc}<td class="cnt">${ct}</td></tr>`;}).join('');
   const open=D.filter(d=>d.kind!=='closed').length,hol=D.filter(d=>d.hol&&d.kind!=='closed').map(d=>`${d.d}日 ${d.hol}`);
   return `${sample}<div class="sum">${cards}${helpCard}</div>
   ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">まだ作成していません。希望・有給を入れてから「自動作成」を押してください。</p>'}
-  <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span><button data-act="copy">表をコピー</button></div>
+  <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span>${pinCount(M)?`<span class="note" style="margin:0">📌 先に決めたマス ${pinCount(M)}</span><button data-act="unpinAll">固定を全部外す</button>`:''}<button data-act="copy">表をコピー</button></div>
   <div class="planner${many?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
   <p class="note" style="margin-top:10px">「ヘルプ」列のマスを押すと、ヘルプに来る人の名前と番を入れられます。白い枠で上に「ヘルプ」と出ている人は、その日は他の店にヘルプに行きます（時間はそのまま数えます）。他店ヘルプは自動では作りません。依頼が来たら、その人のマスを押して「ヘルプ（早・中・遅）」を選んでください。手で入れたヘルプは「自動作成」で作り直しても残ります。ヘルプが入る日はその分だけ他の人が休めるので、入れたら「自動作成」で作り直してください。点線は人が足りない番です。どうしても人が足りない日は、ヘルプ列のマスから「この日を3人回しにする」（早番・中番が長め：早長・中長）も選べます。ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと、その日を 平日／土曜・祝日／定休日（公休に含む）／年末年始休み（公休に含まない）から選べます。12月29〜31日は最初から年末年始休みです。</p>`;
 }
@@ -652,7 +656,7 @@ function viewWish(){
   return `<p class="note">マスを押して選びます。休み希望は1人${st.offWish}日まで（同じ日は2人まで。2人重なった日はヘルプか3人回しにします）、早番・遅番希望は合わせて${st.shiftWish}つまで、有給は制限なし。</p>
   <div class="sum">${cards}</div>
   <div class="planner${ms.length>8?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-  <p class="note" style="margin-top:10px">希望を変えたら「自動作成」で作り直してください（手で直した分は上書きされます。「元に戻す」で1回前に戻せます）。</p>`;
+  <p class="note" style="margin-top:10px">希望を変えたら「自動作成」で作り直してください（📌 マスを押して決めた分は残ります。「元に戻す」で1回前に戻せます）。</p>`;
 }
 function chipsHtml(m){
   const p=m.pref||parseNote(m.note);
@@ -666,6 +670,9 @@ function chipsHtml(m){
 function kindOn(iso){return days(iso.slice(0,7))[+iso.slice(8)-1].kind;}
 function calcLeave(m){const n=parseInt(m.plLeft);if(!m.end||!(n>=0))return;if(n===0){m.leaveEnd='';return;}
   const dt=new Date(m.end+'T00:00');let c=0,g=0;while(c<n&&g++<400){dt.setDate(dt.getDate()+1);if(kindOn(keyOf(dt))!=='closed')c++;}m.leaveEnd=keyOf(dt);}
+const pinOf=(M,mid,iso)=>(M.pin&&M.pin[mid]&&M.pin[mid][iso])||'';
+function setPin(M,mid,iso,c){M.pin=M.pin||{};const r=(M.pin[mid]=M.pin[mid]||{});if(c)r[iso]=c;else delete r[iso];}
+const pinCount=M=>Object.values(M.pin||{}).reduce((a,r)=>a+Object.keys(r).length,0);
 const isThree=(M,iso)=>{const v=M.three&&M.three[iso];return v==='on'||v==='auto';};
 const reqDay=(M,d)=>d.kind==='closed'?{E:0,M:0,L:0}:isThree(M,d.iso)?{E:1,M:1,L:1}:S.settings.req[d.kind];
 const dayCodes=(M,d)=>isThree(M,d.iso)?['E3','M3',...CODES[d.kind].filter(c=>CAT(c)==='L')]:CODES[d.kind];
@@ -691,7 +698,7 @@ function viewHelp(){
   const sh=S.settings.shifts,t=(k,c)=>`${sh[k][c].s}〜${sh[k][c].e}`;
   const P=(c,label)=>`<span class="p p-${c}">${label}</span>`;
   const sec=(id,no,title,body)=>`<section id="man-${id}"><h3><span class="no">${no}</span>${title}</h3>${body}</section>`;
-  const toc=[['login','はじめて開く'],['flow','毎月の流れ'],['mem','メンバー'],['wish','希望・有給'],['view','表の見方'],['edit','手で直す'],['help','ヘルプ'],['rule','自動作成のルール'],['faq','困ったとき'],['admin','管理者']];
+  const toc=[['login','はじめて開く'],['flow','毎月の流れ'],['mem','メンバー'],['wish','希望・有給'],['view','表の見方'],['edit','手で直す'],['pre','先に決める'],['help','ヘルプ'],['rule','自動作成のルール'],['faq','困ったとき'],['admin','管理者']];
   return `<div class="man">
   <p class="note" style="margin:0">知りたい所を押すと、そこへ飛びます。</p>
   <div class="toc">${toc.map(([id,l],i)=>`<button class="chip" data-act="jump" data-id="man-${id}">${i+1}. ${l}</button>`).join('')}</div>
@@ -728,32 +735,40 @@ function viewHelp(){
     ${P('NY','年末休')}<span>年末年始休み（公休とは別の、会社の休み）</span>
     <span class="p p-O o-L"><small>ヘルプ</small>遅13</span><span>他店にヘルプに行く日（時間はそのまま数える）</span>
     ${P('E3','早長')}<span>3人回しの日の長めの早番・中番</span>
-    ${P('X','在籍外')}<span>入社前・退職後</span></div>
+    ${P('X','在籍外')}<span>入社前・退職後</span>
+    <span class="p p-E pin">早</span><span>📌 先に決めたマス（自動作成で作り直しても変わらない）</span></div>
     <div class="tip">名前の下の数字は <b>早・中・遅の回数</b> と <b>休（公休）</b>。上のカードの「160 / 160h」が <b>±0h</b> ならピッタリです。注意が必要なことは、表の上にピンクで出ます。</div>`)}
   ${sec('edit',6,'手で直す・急な変更',`<ol class="steps">
     <li><p><kbd>シフト表</kbd> で直したいマスを押す</p></li>
     <li><p>早番・中番・遅番・休み・有給・他店ヘルプから選ぶ</p></li>
     <li><p>時間がふつうと違う時は、一番上の <b>「時間を手入力」</b> で番・始まり・終わり・休憩を入れて <kbd>この時間にする</kbd></p></li></ol>
     <p style="margin-top:8px">休みの日に出てもらった時は、一番上の <b>「休日出勤」</b> にチェックしてから番を選びます（時間を変える時は手入力して <kbd>この時間にする</kbd>）。マスにピンクの枠と「休日出勤」が付き、時間は<b>目標（例 160h）とは別</b>に数えます（上のカードに「休日出勤◯日」と出ます）。</p>
-    <div class="tip"><b>手入力した時間</b>と<b>他店ヘルプ</b>は、<kbd>自動作成</kbd> で作り直しても消えずに残ります。<br><b>日付を押す</b>と、その日を「平日／土曜・祝日／定休日（公休に入る）／<b>年末年始休み</b>（公休に入らない）」から選べます。</div>`)}
-  ${sec('help',7,'ヘルプ（来る・行く）',`<dl>
+    <div class="tip">手で選んだマスには <b>📌</b> が付き、<kbd>自動作成</kbd> で作り直しても<b>そのまま残ります</b>。自動にもどしたい時は、マスを押して <b>「📌 固定を外す」</b>（全部なら表の上の <kbd>固定を全部外す</kbd>）。<br><b>日付を押す</b>と、その日を「平日／土曜・祝日／定休日（公休に入る）／<b>年末年始休み</b>（公休に入らない）」から選べます。</div>`)}
+  ${sec('pre',7,'先にシフトを決めてから自動作成',`<p>3人回しの日や、もう決まっている日は、<b>先に決めてから</b> <kbd>自動作成</kbd> するとその通りに作ります。</p>
+    <ol class="steps">
+    <li><p><kbd>シフト表</kbd> で<b>日付</b>を押す</p></li>
+    <li><p>3人回しの日なら <b>「この日を3人回しにする」</b>。もう一度日付を押して <b>「📌 この日のシフトを先に決める」</b></p></li>
+    <li><p>決まっている人だけ番（または休み）を選んで <kbd>この日を決める</kbd>。ほかは「おまかせ」のままでOK</p></li>
+    <li><p><kbd>自動作成</kbd> を押すと、📌 の所はそのままで、残りと全員の時間を合わせて作ります</p></li></ol>
+    <div class="tip">1人だけ決めたい時は、その人のマスを押して番を選ぶだけでも📌になります（自動作成の前でもOK）。<br>先に決めた分で時間が合わない時は、ほかの日の遅番の時間で調整します。</div>`)}
+  ${sec('help',8,'ヘルプ（来る・行く）',`<dl>
     <dt>🙋 ヘルプが来る時</dt><dd>右はしの <kbd>ヘルプ</kbd> 列のマスを押す → 名前を入れて番を選ぶ（時間の手入力もOK）→ <kbd>自動作成</kbd> で作り直すと、その分ほかの人が休めます</dd>
     <dt>🏃 ヘルプに行く時</dt><dd>依頼が来たら、その人のマスを押して「他店にヘルプ」を選ぶ。自動では作りません</dd>
     <dt>😢 どうしても人が足りない日</dt><dd>ヘルプ列のマスから「この日を3人回しにする」も選べます（早番・中番が長めになります）</dd></dl>`)}
-  ${sec('rule',8,'自動作成が守るルール',`<ul>
+  ${sec('rule',9,'自動作成が守るルール',`<ul>
     <li>毎日、自分の店で <b>早番1・中番1・遅番2</b>（ヘルプが来る番はその分減らす）</li>
     <li>全員の時間を<b>目標ぴったり</b>にする（遅番の始まる時間で調整）</li>
     <li>早番・中番・遅番の回数が<b>人によって偏らない</b>ようにする</li>
     <li>連続勤務は${S.settings.maxStreak}日まで。休み希望・早番/遅番希望を優先</li>
     <li>土祝の遅番は、${lateH('we','LB')}時始まりは<b>1人まで</b></li>
     <li><b>年末年始休み</b>（公休とは別）は2通り：<b>人ごと</b>はその人のマスを押して「年末年始休み」／<b>お店全体が休みの日</b>は日付を押して「年末年始休み」。12/29〜31 は最初からお店全体の年末年始休みです</li></ul>`)}
-  ${sec('faq',9,'困ったとき',`<dl>
+  ${sec('faq',10,'困ったとき',`<dl>
     <dt>時間が「+0.5h」ずれる</dt><dd>中番だけ実働が半端（9.5h）なのが原因です。<kbd>自動作成</kbd> をもう一度押すか、その人の遅番の時間を1つ変えると合います</dd>
     <dt>「人が足りない」と出る</dt><dd>休み希望が重なっていないか確認。ダメならヘルプ列でヘルプを入れるか、3人回しにします</dd>
     <dt>「他の端末で更新されています」と出る</dt><dd>上の <kbd>開き直す</kbd> を押すと最新になります（2台で同時に直した時に出ます）</dd>
     <dt>パスコードを忘れた</dt><dd>管理者に変えてもらってください</dd>
     <dt>データが消えた？</dt><dd>同じ店舗IDとパスコードで開けば戻ります。データはスマホではなく、ネット上に保存されています</dd></dl>`)}
-  ${sec('admin',10,'管理者（全店舗を見る人）',`<ol class="steps">
+  ${sec('admin',11,'管理者（全店舗を見る人）',`<ol class="steps">
     <li><p>ログイン画面の <kbd>管理者として全店舗を見る</kbd> → 管理者パスコード</p></li>
     <li><p>全店舗の一覧と最終更新が見られます。<kbd>開く</kbd> でそのお店のシフトを確認・修正</p></li>
     <li><p>下の欄で <b>お店を作る</b>・<b>パスコードを変える</b>。店長さんにはIDとパスコードを伝えるだけでOK</p></li></ol>`)}
@@ -789,15 +804,16 @@ function closePop(){pop.hidden=true;}
 pop.addEventListener('click',e=>{const b=e.target.closest('[data-pi]');if(!b)return;const it=pop._items[+b.dataset.pi];closePop();it.fn();});
 function cellMenu(el,mid,iso){
   const M=mon(ym),d=days(ym).find(z=>z.iso===iso),m=S.members.find(z=>z.id===mid),st=S.settings;
-  const setCode=c=>{M.sched=M.sched||{};M.sched[mid]=M.sched[mid]||{};const w=(M.wishes[mid]=M.wishes[mid]||{});
-    if(c==='PL'||c==='NY')w[iso]=c;else if(w[iso]==='PL'||w[iso]==='NY')delete w[iso];
-    M.sched[mid][iso]=c;save();render();};
+  const setCode=c=>{const w=(M.wishes[mid]=M.wishes[mid]||{});
+    if(c==='PL'||c==='NY'){w[iso]=c;setPin(M,mid,iso,'');}else{if(w[iso]==='PL'||w[iso]==='NY')delete w[iso];setPin(M,mid,iso,c);}
+    if(M.sched){M.sched[mid]=M.sched[mid]||{};M.sched[mid][iso]=c;}save();render();
+    if(c!=='PL'&&c!=='NY')toast(M.sched?'📌 決めました。「自動作成」で作り直してもこのマスは残ります':'📌 先に決めました。「自動作成」でほかのマスを埋めます');};
   const col={E:'var(--E)',M:'var(--M)',E3:'var(--E)',M3:'var(--M)',LA:'var(--LA)',LB:'var(--LB)',L:'var(--LA)','>E':'var(--E)','>M':'var(--M)','>LA':'var(--LA)','>LB':'var(--LB)','>L':'var(--LA)'};
   const mk=c=>{const x=st.shifts[d.kind][baseC(c)];return {t:nameOf(d.kind,c),note:`${x.s}–${x.e}`,col:col[c],fn:()=>{if(document.getElementById('tfhw')?.checked){setCode((c[0]==='>'?'>':'')+`T|${CAT(baseC(c))}|${x.s}|${x.e}|${+x.b||0}|H`);toast('休日出勤を入れました（目標時間とは別に数えます）');}else setCode(c);}};};
-  const items=[...dayCodes(M,d).map(mk),
+  const items=[...(pinOf(M,mid,iso)?[{t:'📌 固定を外す（自動にまかせる）',col:'var(--card)',fn:()=>{setPin(M,mid,iso,'');save();render();toast('固定を外しました。次の「自動作成」で自動で決まります');}}]:[]),...dayCodes(M,d).map(mk),
     {t:M.wishes[mid]?.[iso]==='OFF'?'休み（希望休）':'休み',col:'var(--off)',fn:()=>setCode('OFF')},{t:'有給',note:`${fmtH(st.plHours)}h`,col:'var(--PL)',fn:()=>setCode('PL')},{t:'年末年始休み',note:'公休とは別',col:'var(--PL)',fn:()=>setCode('NY')},
     ...CODES[d.kind].map(c=>'>'+c).map(mk)];
-  const cur=M.sched?.[mid]?.[iso]||'',ct=parseT(cur),base=ct||shiftOf(d.kind,CAT(cur)&&CAT(cur)!=='O'?baseC(cur):(CAT(cur)==='O'?baseC(cur):'E'))||{s:'09:00',e:'18:00',b:60};
+  const cur=M.sched?.[mid]?.[iso]||pinOf(M,mid,iso)||'',ct=parseT(cur),base=ct||shiftOf(d.kind,CAT(cur)&&CAT(cur)!=='O'?baseC(cur):(CAT(cur)==='O'?baseC(cur):'E'))||{s:'09:00',e:'18:00',b:60};
   const cat0=ct?ct.cat:(CAT(baseC(cur))||'E');
   const offNow=cur==='OFF'||cur==='WOFF'||cur==='';
   const form=`<div class="tf"><div class="r"><b>時間を手入力（急な変更・休日出勤）</b></div>
@@ -813,6 +829,22 @@ function cellMenu(el,mid,iso){
   ['#tfs','#tfe','#tfb'].forEach(id=>q(id).addEventListener('input',upd));upd();
   q('#tfok').onclick=e=>{e.stopPropagation();const s=q('#tfs').value,en=q('#tfe').value;if(!s||!en||toMin(en)<=toMin(s)){toast('終わりの時間は始まりより後にしてください');return;}
     closePop();const hw=q('#tfhw').checked;setCode((q('#tfo').checked?'>':'')+`T|${cat}|${s}|${en}|${q('#tfb').value}`+(hw?'|H':''));toast(hw?'休日出勤を入れました（目標時間とは別に数えます）':'時間を変えました。「自動作成」で作り直してもこの日は残ります');};
+}
+function dayPlan(el,d){
+  const M=mon(ym),iso=d.iso,t3=isThree(M,iso);
+  const ms=S.members.filter(m=>inWork(m,iso));
+  const codes=[...dayCodes(M,d),'OFF'];
+  const rows=ms.map(m=>{const w=M.wishes[m.id]?.[iso];if(w==='PL'||w==='NY')return `<div class="dr"><b>${esc(m.name)}</b><span class="note" style="margin:0">${w==='PL'?'有給':'年末年始休み'}（希望・有給タブで変更）</span></div>`;
+    let cur=pinOf(M,m.id,iso);if(t3&&(cur==='E'||cur==='M'))cur+='3';if(!t3&&(cur==='E3'||cur==='M3'))cur=cur[0];if(cur==='WOFF')cur='OFF';
+    const opts=[['','おまかせ（自動）'],...codes.map(c=>[c,c==='OFF'?'休み':nameOf(d.kind,c)+' '+shiftOf(d.kind,c).s+'–'+shiftOf(d.kind,c).e])];
+    if(cur&&!codes.includes(cur))opts.push([cur,'今の設定（'+shortOf(d.kind,cur)+'）']);
+    return `<div class="dr"><b>${esc(m.name)}</b><select data-pm="${m.id}">${opts.map(([v,l])=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(l)}</option>`).join('')}</select></div>`;}).join('');
+  const form=`<p class="note" style="margin:0 2px 6px">${t3?'<b>3人回しの日</b>です。':''}決まっている人だけ選んでください。「おまかせ」の人は自動作成で決まります。</p><div class="dp">${rows}</div>
+   <div class="r" style="display:flex;justify-content:flex-end;margin:0 2px 6px"><button type="button" class="go" id="dpok" style="min-height:40px;padding:0 18px">この日を決める</button></div>`;
+  openPop(el,`📌 ${d.d}日(${WD[d.wd]}) のシフトを先に決める`,[],form);
+  pop.querySelector('#dpok').onclick=e=>{e.stopPropagation();let k=0;
+    pop.querySelectorAll('select[data-pm]').forEach(sel=>{const mid=sel.dataset.pm,v=sel.value;setPin(M,mid,iso,v);if(v){k++;if(M.sched){M.sched[mid]=M.sched[mid]||{};M.sched[mid][iso]=v;}}});
+    closePop();save();render();toast(k?`📌 ${d.d}日を${k}人分決めました。「自動作成」で残りを埋めます`:`${d.d}日はぜんぶ自動にしました`);};
 }
 function helpMenu(el,iso){
   const M=mon(ym),d=days(ym).find(z=>z.iso===iso),st=S.settings;
@@ -886,7 +918,12 @@ document.addEventListener('click',e=>{
     case 'day':{e.stopPropagation();const d=days(ym).find(z=>z.iso===t.dataset.d);const auto=autoSt(d.iso,d.wd,d.hol);
       const setSt=nx=>{if(nx===auto)delete M.over[d.iso];else M.over[d.iso]=nx;save();render();toast(`${d.d}日を「${KIND[nx]}」にしました。「自動作成」で作り直すと反映されます`);};
       const col={wd:'var(--card)',we:'var(--LA)',closed:'var(--off)',closedX:'var(--PL)'};
-      openPop(t,`${d.d}日(${WD[d.wd]}) この日の種類`,['wd','we','closed','closedX'].map(k=>({t:(d.st===k?'✓ ':'')+KIND[k],note:k===auto?'いつもの':'',col:col[k],fn:()=>setSt(k)})));break;}
+      const t3=isThree(M,d.iso),open=d.kind!=='closed';
+      const pre=open?[{t:'📌 この日のシフトを先に決める',note:'人ごとに番を選ぶ',col:'var(--E)',fn:()=>setTimeout(()=>dayPlan(t,d),0)},
+        t3?{t:'3人回しをやめる',col:'var(--off)',fn:()=>{M.three=M.three||{};M.three[d.iso]='off';save();render();toast('3人回しをやめました');}}
+          :{t:'この日を3人回しにする',note:'早・中が長め',col:'#e8742c',fn:()=>{M.three=M.three||{};M.three[d.iso]='on';if(M.sched)Object.values(M.sched).forEach(row=>{if(row[d.iso]==='E')row[d.iso]='E3';if(row[d.iso]==='M')row[d.iso]='M3';});save();render();toast('3人回しにしました。続けて日付を押すと、誰が出るか先に決められます');}}]:[];
+      openPop(t,`${d.d}日(${WD[d.wd]})`,[...pre,...['wd','we','closed','closedX'].map(k=>({t:(d.st===k?'✓ ':'')+'日の種類：'+KIND[k],note:k===auto?'いつもの':'',col:col[k],fn:()=>setSt(k)}))]);break;}
+    case 'unpinAll':if(!confirm('📌 先に決めたマスを全部外しますか？（今のシフト表はそのまま。次の「自動作成」から自動になります）'))break;M.pin={};save();render();toast('固定を全部外しました');break;
     case 'copy':copyText(tsv(),'コピーしました。Excelやスプレッドシートに貼り付けできます');break;
     case 'clearSample':S={v:1,members:[],settings:S.settings,months:{},lastTarget:174};mon(ym);save();tab='mem';render();toast('サンプルを消しました。メンバーを追加してください');break;
     case 'add':S.members.push({id:uid(),name:`メンバー${S.members.length+1}`,note:'',pref:parseNote(''),start:'',end:'',target:''});S.sample=false;save();render();break;

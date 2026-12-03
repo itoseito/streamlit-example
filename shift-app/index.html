@@ -236,7 +236,7 @@ const hm=t=>String(t||'').replace(/^0/,'').replace(/:00$/,'');
 const shiftOf=(k,c)=>parseT(c)||S.settings.shifts[k]?.[baseC(c)];
 const pcls=c=>{const t=parseT(c);return t?(t.cat==='L'?'LA':t.cat)+' tc'+(t.hol?' hw':''):c;};
 const shortOf=(k,c)=>c&&c[0]==='>'?shortOf(k,baseC(c)):parseT(c)?hm(parseT(c).s)+'-'+hm(parseT(c).e):CAT(c)==='L'?'遅'+lateH(k,c):(SHORT[c]??'');
-const nameOf=(k,c)=>c&&c[0]==='>'?'他店へヘルプ '+nameOf(k,baseC(c)):parseT(c)?`${NAME[parseT(c).cat]}（時間指定）`:CAT(c)==='L'?`遅番(${lateH(k,c)}時)`:NAME[c];
+const nameOf=(k,c)=>c&&c[0]==='>'?'他店にヘルプ '+nameOf(k,baseC(c)):parseT(c)?`${NAME[parseT(c).cat]}（時間指定）`:CAT(c)==='L'?`遅番(${lateH(k,c)}時)`:NAME[c];
 const SHORT={E3:'早長',M3:'中長',E:'早',M:'中',LA:'遅13',LB:'遅14',L:'遅',OFF:'休',WOFF:'希休',PL:'有給',NY:'年末休',ROFF:'休',X:'在籍外',C:'－'};
 const WSHORT={OFF:'休希',E:'早希',L:'遅希',PL:'有給',NY:'年末休'};
 const KIND={wd:'平日',we:'土曜・祝日',closed:'定休日',closedX:'年末年始休み（公休に含まない）'};
@@ -636,7 +636,7 @@ function viewSched(){
   ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">まだ作成していません。希望・有給を入れてから「自動作成」を押してください。</p>'}
   <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span><button data-act="copy">表をコピー</button></div>
   <div class="planner${many?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
-  <p class="note" style="margin-top:10px">「ヘルプ」列のマスを押すと、ヘルプに来る人の名前と番を入れられます。白い枠で上に「ヘルプ」と出ている人は、その日は他の店へヘルプに行きます（時間はそのまま数えます）。他店ヘルプは自動では作りません。依頼が来たら、その人のマスを押して「ヘルプ（早・中・遅）」を選んでください。手で入れたヘルプは「自動作成」で作り直しても残ります。ヘルプが入る日はその分だけ他の人が休めるので、入れたら「自動作成」で作り直してください。点線は人が足りない番です。どうしても人が足りない日は、ヘルプ列のマスから「この日を3人回しにする」（早番・中番が長め：早長・中長）も選べます。ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと、その日を 平日／土曜・祝日／定休日（公休に含む）／年末年始休み（公休に含まない）から選べます。12月29〜31日は最初から年末年始休みです。</p>`;
+  <p class="note" style="margin-top:10px">「ヘルプ」列のマスを押すと、ヘルプに来る人の名前と番を入れられます。白い枠で上に「ヘルプ」と出ている人は、その日は他の店にヘルプに行きます（時間はそのまま数えます）。他店ヘルプは自動では作りません。依頼が来たら、その人のマスを押して「ヘルプ（早・中・遅）」を選んでください。手で入れたヘルプは「自動作成」で作り直しても残ります。ヘルプが入る日はその分だけ他の人が休めるので、入れたら「自動作成」で作り直してください。点線は人が足りない番です。どうしても人が足りない日は、ヘルプ列のマスから「この日を3人回しにする」（早番・中番が長め：早長・中長）も選べます。ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと、その日を 平日／土曜・祝日／定休日（公休に含む）／年末年始休み（公休に含まない）から選べます。12月29〜31日は最初から年末年始休みです。</p>`;
 }
 function viewWish(){
   const M=mon(ym),D=days(ym),st=S.settings,ms=S.members.filter(m=>D.some(d=>act(m,d.iso)));
@@ -726,7 +726,7 @@ function viewHelp(){
     ${P('WOFF','希休')}<span>休み希望が通った日</span>
     ${P('PL','有給')}<span>有給</span>
     ${P('NY','年末休')}<span>年末年始休み（公休とは別の、会社の休み）</span>
-    <span class="p p-O o-L"><small>ヘルプ</small>遅13</span><span>他店へヘルプに行く日（時間はそのまま数える）</span>
+    <span class="p p-O o-L"><small>ヘルプ</small>遅13</span><span>他店にヘルプに行く日（時間はそのまま数える）</span>
     ${P('E3','早長')}<span>3人回しの日の長めの早番・中番</span>
     ${P('X','在籍外')}<span>入社前・退職後</span></div>
     <div class="tip">名前の下の数字は <b>早・中・遅の回数</b> と <b>休（公休）</b>。上のカードの「160 / 160h」が <b>±0h</b> ならピッタリです。注意が必要なことは、表の上にピンクで出ます。</div>`)}
@@ -738,7 +738,7 @@ function viewHelp(){
     <div class="tip"><b>手入力した時間</b>と<b>他店ヘルプ</b>は、<kbd>自動作成</kbd> で作り直しても消えずに残ります。<br><b>日付を押す</b>と、その日を「平日／土曜・祝日／定休日（公休に入る）／<b>年末年始休み</b>（公休に入らない）」から選べます。</div>`)}
   ${sec('help',7,'ヘルプ（来る・行く）',`<dl>
     <dt>🙋 ヘルプが来る時</dt><dd>右はしの <kbd>ヘルプ</kbd> 列のマスを押す → 名前を入れて番を選ぶ（時間の手入力もOK）→ <kbd>自動作成</kbd> で作り直すと、その分ほかの人が休めます</dd>
-    <dt>🏃 ヘルプに行く時</dt><dd>依頼が来たら、その人のマスを押して「他店へヘルプ」を選ぶ。自動では作りません</dd>
+    <dt>🏃 ヘルプに行く時</dt><dd>依頼が来たら、その人のマスを押して「他店にヘルプ」を選ぶ。自動では作りません</dd>
     <dt>😢 どうしても人が足りない日</dt><dd>ヘルプ列のマスから「この日を3人回しにする」も選べます（早番・中番が長めになります）</dd></dl>`)}
   ${sec('rule',8,'自動作成が守るルール',`<ul>
     <li>毎日、自分の店で <b>早番1・中番1・遅番2</b>（ヘルプが来る番はその分減らす）</li>

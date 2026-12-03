@@ -139,6 +139,25 @@ td.cnt .short{background:var(--sun);color:#fff}
 .dt{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .lbl{font-size:13px;color:var(--mute);margin-right:2px}
 .set{display:grid;gap:16px}
+.man{display:grid;gap:14px}
+.man .toc{display:flex;flex-wrap:wrap;gap:6px}
+.man .toc button{font-size:13px;min-height:34px;padding:0 12px}
+.man section{background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:16px 16px 14px;scroll-margin-top:12px}
+.man h3{margin:0 0 10px;font-size:19px;font-weight:800;display:flex;gap:8px;align-items:center}
+.man h3 .no{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accentInk);font-size:14px;flex:none}
+.man p,.man li{font-size:15px;line-height:1.7;margin:0}
+.man ol,.man ul{margin:0;padding-left:1.3em;display:grid;gap:6px}
+.man .steps{display:grid;gap:8px;counter-reset:st;list-style:none;padding:0}
+.man .steps li{counter-increment:st;display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:14px;padding:10px 12px}
+.man .steps li::before{content:counter(st);flex:none;width:26px;height:26px;border-radius:50%;background:var(--M);color:var(--Mink);font-weight:800;display:grid;place-items:center;font-size:14px;margin-top:1px}
+.man .tip{background:var(--warn);border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.6;margin-top:10px}
+.man .tip b{color:var(--sun)}
+.man .lg{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center}
+.man .lg .p{min-width:3.6em;height:30px;font-size:13px;padding:0 8px}
+.man .lg span:not(.p){font-size:14px;line-height:1.5}
+.man dt{font-weight:800;font-size:15px;margin-top:10px}.man dt:first-child{margin-top:0}
+.man dd{margin:2px 0 0;font-size:14px;line-height:1.6;color:var(--ink)}
+.man kbd{font:inherit;font-weight:700;background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:0 6px;white-space:nowrap}
 .set section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
 .set h3{margin:0 0 8px;font-size:17px}
 .set table{border-collapse:collapse;font-size:14px}
@@ -178,6 +197,7 @@ td.cnt .short{background:var(--sun);color:#fff}
   <button data-tab="wish" aria-selected="false">希望・有給</button>
   <button data-tab="mem" aria-selected="false">メンバー</button>
   <button data-tab="set" aria-selected="false">設定</button>
+  <button data-tab="help" aria-selected="false">使い方</button>
 </nav>
 <main id="main"></main>
 </div></div>
@@ -554,7 +574,7 @@ function render(){
   $('undoBtn').disabled=!M.undo;
   renderLegend();
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
-  $('main').innerHTML=tab==='sched'?viewSched():tab==='wish'?viewWish():tab==='mem'?viewMem():viewSet();
+  $('main').innerHTML=tab==='sched'?viewSched():tab==='wish'?viewWish():tab==='mem'?viewMem():tab==='help'?viewHelp():viewSet();
 }
 function renderLegend(){
   const sh=S.settings.shifts;
@@ -658,6 +678,76 @@ function viewMem(){
     <div id="chips-${m.id}">${chipsHtml(m)}</div>
     <div class="meta"><div class="dt"><label class="f">入社日（この日から出勤） <input type="date" value="${esc(m.start)}" data-in="start" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="start" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">最終出勤日（この日まで） <input type="date" value="${esc(m.end)}" data-in="end" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="end" data-m="${m.id}">消す</button></div><div class="dt"><label class="f">残りの有給 <input type="number" id="pl-${m.id}" min="0" max="60" step="1" value="${esc(m.plLeft??'')}" placeholder="—" data-in="plLeft" data-m="${m.id}"> 日</label><span class="note" style="margin:0">入れると退職日を自動で決めます</span></div><div class="dt"><label class="f">有給消化の最後の日（このあと残りの公休を入れて退職日が決まります） <input type="date" id="le-${m.id}" value="${esc(m.leaveEnd||'')}" data-in="leaveEnd" data-m="${m.id}"></label><button class="chip" data-act="clrDate" data-f="leaveEnd" data-m="${m.id}">消す</button></div><p class="note" style="margin:0">最終出勤日の翌日から退職日までの営業日は、すべて有給（消化）になります。日曜・休業日は数えません。残りの有給を入れると、その日数だけ営業日を数えた日が退職日になります（例：16日が最終出勤で残り2日なら、17日・18日が有給で18日が退職日）。退職日は直接どの日にでも変えられます。</p><p class="note" id="ten-${m.id}" style="margin:0">${tenure(m)}</p><label class="f">個別の目標 <input type="number" step="0.5" min="0" value="${esc(m.target)}" placeholder="共通" data-in="target" data-m="${m.id}"> h</label></div></div>`).join('');
   return `<div class="row"><b>${S.members.length}人</b><button class="go" data-act="add">＋ メンバー追加</button><span class="note" style="margin:0">文章を書くと自動で読み取ります。読み取り結果はボタンで直せます。入れ替わりは「入社・異動日」「最終日」で、その月の途中から・途中までの人も作れます。</span></div><div class="cards">${cards}</div>`;
+}
+function viewHelp(){
+  const sh=S.settings.shifts,t=(k,c)=>`${sh[k][c].s}〜${sh[k][c].e}`;
+  const P=(c,label)=>`<span class="p p-${c}">${label}</span>`;
+  const sec=(id,no,title,body)=>`<section id="man-${id}"><h3><span class="no">${no}</span>${title}</h3>${body}</section>`;
+  const toc=[['login','はじめて開く'],['flow','毎月の流れ'],['mem','メンバー'],['wish','希望・有給'],['view','表の見方'],['edit','手で直す'],['help','ヘルプ'],['rule','自動作成のルール'],['faq','困ったとき'],['admin','管理者']];
+  return `<div class="man">
+  <p class="note" style="margin:0">知りたい所を押すと、そこへ飛びます。</p>
+  <div class="toc">${toc.map(([id,l],i)=>`<button class="chip" data-act="jump" data-id="man-${id}">${i+1}. ${l}</button>`).join('')}</div>
+  ${sec('login',1,'はじめて開くとき',`<ol class="steps">
+    <li><p>もらったURLをスマホで開く（ホーム画面に追加しておくと便利）</p></li>
+    <li><p><b>店舗ID</b>（半角英数字）と<b>パスコード</b>（4文字以上）を入れる</p></li>
+    <li><p>はじめては <kbd>新しく作る</kbd>、2回目からは <kbd>開く</kbd></p></li></ol>
+    <div class="tip">一度開いたスマホは、次から自動で開きます。同じIDとパスコードなら、別のスマホやPCでも同じシフトが見られます。<br>やめる時は上の <kbd>ログアウト</kbd>。</div>`)}
+  ${sec('flow',2,'毎月の流れ（4ステップ）',`<ol class="steps">
+    <li><p>上の <kbd>‹</kbd> <kbd>›</kbd> で月を選び、<b>目標実働</b>（例 160h）と<b>公休</b>（日曜を含めた休みの数。例 8日）を入れる</p></li>
+    <li><p><kbd>希望・有給</kbd> タブで、みんなの休み希望・早番/遅番希望・有給を入れる</p></li>
+    <li><p>上のピンクの <kbd>自動作成</kbd> を押す</p></li>
+    <li><p><kbd>シフト表</kbd> で確認して、気になるマスを押して直す。できたら <kbd>表をコピー</kbd> でLINEなどに貼る</p></li></ol>
+    <div class="tip"><b>やり直したい時</b>は <kbd>元に戻す</kbd>。何回でも <kbd>自動作成</kbd> を押して、良いものを選んでOKです。</div>`)}
+  ${sec('mem',3,'メンバーを登録する',`<ul>
+    <li><kbd>メンバー</kbd> タブの <kbd>＋ メンバー追加</kbd> で人を増やし、名前を入れる</li>
+    <li>「休みの取り方・シフトの特徴」に<b>ふつうの文章</b>で書くと、自動で読み取ります<br><span class="note">例：「日曜に続けて月曜も休んで2連休にしたい」「水曜休みが好き」「遅番は苦手」</span></li>
+    <li><b>途中から入る人</b>：入社日を入れる ／ <b>やめる人</b>：最終出勤日を入れる（消す時は横の <kbd>消す</kbd>）</li>
+    <li><b>退職で有給を使い切る人</b>：「残りの有給」の日数を入れると、最終出勤日のあとに有給消化 → 残りの休み、の順に自動で入り、退職日も自動で決まります</li></ul>`)}
+  ${sec('wish',4,'希望・有給を入れる',`<p><kbd>希望・有給</kbd> タブで、その人のその日のマスを押して選びます。</p>
+    <ul style="margin-top:8px">
+    <li><b>休み希望</b>：1人 月${S.settings.offWish}日まで。公休の中から選ぶ日です（休みが増えるわけではありません）。同じ日に2人は入れられません</li>
+    <li><b>早番・遅番の希望</b>：合計で月${S.settings.shiftWish}回まで</li>
+    <li><b>有給</b>：${S.settings.plHours}h として時間に数えます</li>
+    <li>希望はなくてもOK（出さない人がいても大丈夫）</li></ul>`)}
+  ${sec('view',5,'シフト表の見方',`<div class="lg">
+    ${P('E','早')}<span>早番 平日 ${t('wd','E')}</span>
+    ${P('M','中')}<span>中番 平日 ${t('wd','M')} ／ 土祝 ${t('we','M')}</span>
+    ${P('LA','遅'+lateH('wd','LA'))}<span>遅番（数字は始まる時間）平日 ${t('wd','LA')}・${t('wd','LB')}</span>
+    ${P('LA','遅'+lateH('we','L'))}<span>土祝の遅番 ${t('we','L')}（調整で ${lateH('we','LB')}時もあり）</span>
+    ${P('OFF','休')}<span>休み（公休）</span>
+    ${P('WOFF','希休')}<span>休み希望が通った日</span>
+    ${P('PL','有給')}<span>有給</span>
+    <span class="p p-O o-L"><small>ヘルプ</small>遅13</span><span>他店へヘルプに行く日（時間はそのまま数える）</span>
+    ${P('E3','早長')}<span>3人回しの日の長めの早番・中番</span>
+    ${P('X','在籍外')}<span>入社前・退職後</span></div>
+    <div class="tip">名前の下の数字は <b>早・中・遅の回数</b> と <b>休（公休）</b>。上のカードの「160 / 160h」が <b>±0h</b> ならピッタリです。注意が必要なことは、表の上にピンクで出ます。</div>`)}
+  ${sec('edit',6,'手で直す・急な変更',`<ol class="steps">
+    <li><p><kbd>シフト表</kbd> で直したいマスを押す</p></li>
+    <li><p>早番・中番・遅番・休み・有給・他店ヘルプから選ぶ</p></li>
+    <li><p>時間がふつうと違う時は、一番上の <b>「時間を手入力」</b> で番・始まり・終わり・休憩を入れて <kbd>この時間にする</kbd></p></li></ol>
+    <div class="tip"><b>手入力した時間</b>と<b>他店ヘルプ</b>は、<kbd>自動作成</kbd> で作り直しても消えずに残ります。<br>日付を押すと「平日 → 土祝 → 定休日 → 休業日」と日の種類を切り替えられます。</div>`)}
+  ${sec('help',7,'ヘルプ（来る・行く）',`<dl>
+    <dt>🙋 ヘルプが来る時</dt><dd>右はしの <kbd>ヘルプ</kbd> 列のマスを押す → 名前を入れて番を選ぶ（時間の手入力もOK）→ <kbd>自動作成</kbd> で作り直すと、その分ほかの人が休めます</dd>
+    <dt>🏃 ヘルプに行く時</dt><dd>依頼が来たら、その人のマスを押して「他店へヘルプ」を選ぶ。自動では作りません</dd>
+    <dt>😢 どうしても人が足りない日</dt><dd>ヘルプ列のマスから「この日を3人回しにする」も選べます（早番・中番が長めになります）</dd></dl>`)}
+  ${sec('rule',8,'自動作成が守るルール',`<ul>
+    <li>毎日、自分の店で <b>早番1・中番1・遅番2</b>（ヘルプが来る番はその分減らす）</li>
+    <li>全員の時間を<b>目標ぴったり</b>にする（遅番の始まる時間で調整）</li>
+    <li>早番・中番・遅番の回数が<b>人によって偏らない</b>ようにする</li>
+    <li>連続勤務は${S.settings.maxStreak}日まで。休み希望・早番/遅番希望を優先</li>
+    <li>土祝の遅番は、${lateH('we','LB')}時始まりは<b>1人まで</b></li>
+    <li>12/29〜31 は休業日（公休には入りません）</li></ul>`)}
+  ${sec('faq',9,'困ったとき',`<dl>
+    <dt>時間が「+0.5h」ずれる</dt><dd>中番だけ実働が半端（9.5h）なのが原因です。<kbd>自動作成</kbd> をもう一度押すか、その人の遅番の時間を1つ変えると合います</dd>
+    <dt>「人が足りない」と出る</dt><dd>休み希望が重なっていないか確認。ダメならヘルプ列でヘルプを入れるか、3人回しにします</dd>
+    <dt>「他の端末で更新されています」と出る</dt><dd>上の <kbd>開き直す</kbd> を押すと最新になります（2台で同時に直した時に出ます）</dd>
+    <dt>パスコードを忘れた</dt><dd>管理者に変えてもらってください</dd>
+    <dt>データが消えた？</dt><dd>同じ店舗IDとパスコードで開けば戻ります。データはスマホではなく、ネット上に保存されています</dd></dl>`)}
+  ${sec('admin',10,'管理者（全店舗を見る人）',`<ol class="steps">
+    <li><p>ログイン画面の <kbd>管理者として全店舗を見る</kbd> → 管理者パスコード</p></li>
+    <li><p>全店舗の一覧と最終更新が見られます。<kbd>開く</kbd> でそのお店のシフトを確認・修正</p></li>
+    <li><p>下の欄で <b>お店を作る</b>・<b>パスコードを変える</b>。店長さんにはIDとパスコードを伝えるだけでOK</p></li></ol>`)}
+  </div>`;
 }
 function viewSet(){
   const st=S.settings,sh=st.shifts;
@@ -775,6 +865,7 @@ document.addEventListener('click',e=>{
     case 'gen':t.disabled=true;t.textContent='作成中…';setTimeout(()=>{try{generate();}finally{t.disabled=false;t.textContent='自動作成';}},30);break;
     case 'undo':if(M.undo){M.sched=JSON.parse(M.undo);M.undo=null;save();render();toast('1回前に戻しました');}break;
     case 'cell':e.stopPropagation();cellMenu(t,mid,t.dataset.d);break;
+    case 'jump':document.getElementById(t.dataset.id)?.scrollIntoView({behavior:'smooth',block:'start'});break;
     case 'hcell':e.stopPropagation();helpMenu(t,t.dataset.d);break;
     case 'wcell':e.stopPropagation();wishMenu(t,mid,t.dataset.d);break;
     case 'day':{const d=days(ym).find(z=>z.iso===t.dataset.d);const order=['wd','we','closed','closedX'];

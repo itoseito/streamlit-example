@@ -242,7 +242,7 @@ const nameOf=(k,c)=>c&&c[0]==='>'?'他店にヘルプ '+nameOf(k,baseC(c)):parse
 const SHORT={E3:'早長',M3:'中長',E:'早',M:'中',LA:'遅13',LB:'遅14',L:'遅',OFF:'休',WOFF:'希休',PL:'有給',NY:'年末休',ROFF:'休',X:'在籍外',C:'－'};
 const WSHORT={OFF:'休希',E:'早希',L:'遅希',PL:'有給',NY:'年末休'};
 const KIND={wd:'平日',we:'土曜・祝日',closed:'定休日',closedX:'年末年始休み（公休に含まない）'};
-const autoSt=(iso,wd,hol)=>/-12-(29|30|31)$/.test(iso)?'closedX':wd===0?'closed':(wd===6||hol)?'we':'wd';
+const autoSt=(iso,wd,hol)=>/-(12-(29|30|31)|01-0[12])$/.test(iso)?'closedX':/-01-03$/.test(iso)||wd===0?'closed':(wd===6||hol)?'we':'wd';
 const parseT=c=>{const b=baseC(c);if(!b||!b.startsWith('T|'))return null;const a=b.split('|');return {cat:a[1],s:a[2],e:a[3],b:+a[4]||0,hol:a[5]==='H'};};
 const isHol=c=>!!parseT(c)?.hol;
 const CAT=c=>c&&c[0]==='>'?'O':c&&c.startsWith('T|')?c.split('|')[1]:c==='E'||c==='E3'?'E':c==='M'||c==='M3'?'M':(c==='LA'||c==='LB'||c==='L')?'L':null;
@@ -794,7 +794,7 @@ function viewHelp(){
     <li>早番・中番・遅番の回数が<b>人によって偏らない</b>ようにする</li>
     <li>連続勤務は${S.settings.maxStreak}日まで。休み希望・早番/遅番希望を優先</li>
     <li>土祝の遅番は、${lateH('we','LB')}時始まりは<b>1人まで</b></li>
-    <li><b>年末年始休み</b>（公休とは別）は2通り：<b>人ごと</b>はその人のマスを押して「年末年始休み」／<b>お店全体が休みの日</b>は日付を押して「年末年始休み」。12/29〜31 は最初からお店全体の年末年始休みです</li></ul>`)}
+    <li><b>年末年始休み</b>（公休とは別）は2通り：<b>人ごと</b>はその人のマスを押して「年末年始休み」／<b>お店全体が休みの日</b>は日付を押して「年末年始休み」。最初から <b>12/29〜1/2 はお店全体の年末年始休み</b>（公休に入らない）、<b>1/3 は定休日</b>（公休に入る）、1/4 から営業です</li></ul>`)}
   ${sec('faq',10,'困ったとき',`<dl>
     <dt>時間が「+0.5h」ずれる</dt><dd>中番だけ実働が半端（9.5h）なのが原因です。<kbd>自動作成</kbd> をもう一度押すか、その人の遅番の時間を1つ変えると合います</dd>
     <dt>「人が足りない」と出る</dt><dd>休み希望が重なっていないか確認。ダメならヘルプ列でヘルプを入れるか、3人回しにします</dd>

@@ -555,7 +555,17 @@ function loginView(msg){let el=document.getElementById('login');if(!el){el=docum
   el.querySelector('#lgOpen').onclick=()=>{const id=el.querySelector('#lgId').value.trim().toLowerCase(),pw=el.querySelector('#lgPw').value;openStore(id,pw,false);};
   el.querySelector('#lgPw').onkeydown=e=>{if(e.key==='Enter')el.querySelector('#lgOpen').click();};el.querySelector('#lgId').onkeydown=e=>{if(e.key==='Enter')el.querySelector('#lgOpen').click();};
   el.querySelector('#lgAdmin').onclick=()=>adminView();
-  el.querySelector('#lgMake').onclick=()=>{const id=el.querySelector('#lgId').value.trim().toLowerCase(),pw=el.querySelector('#lgPw').value;openStore(id,pw,false,false,true);};}
+  el.querySelector('#lgMake').onclick=()=>makeView(el.querySelector('#lgId').value.trim().toLowerCase());}
+function makeView(id0){const el=document.getElementById('login');
+  el.innerHTML=`<div class="lg"><h2>新しいお店を作る</h2>
+  <p class="note" style="margin:0">お店の<b>店舗ID</b>を決めてください。次から、このIDを入れて開きます。</p>
+  <ul class="note" style="margin:0;padding-left:1.2em"><li>半角の英字・数字（2〜30文字）</li><li>例：shibuya、shinjuku2、ikebukuro</li><li>あとから変えられないので、つづりに気をつけてください</li></ul>
+  <label>店舗ID<input id="lgId" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="例 shibuya"></label>
+  <div class="row2"><button class="go" id="mkOk">このIDで作る</button><button id="mkBack">戻る</button></div><p class="note" id="lgMsg" style="margin:0;color:var(--sun)"></p><div id="lgNew"></div><label id="lgPwBox" hidden><input id="lgPw"></label></div>`;
+  const f=el.querySelector('#lgId');f.value=id0||'';f.focus();
+  el.querySelector('#mkBack').onclick=()=>loginView();
+  const go=()=>{const id=f.value.trim().toLowerCase();if(!id){el.querySelector('#lgMsg').textContent='店舗IDを入れてください';return;}openStore(id,'',false,false,true);};
+  el.querySelector('#mkOk').onclick=go;f.onkeydown=e=>{if(e.key==='Enter')go();};}
 async function adminView(ap){let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.className='login';document.body.appendChild(el);}
   try{ap=ap||JSON.parse(localStorage.getItem(LS+':admin')||'null');}catch(e){}
   const box=h=>{el.innerHTML=`<div class="lg" style="max-width:440px;max-height:90vh;overflow:auto">${h}</div>`;return el.firstChild;};
@@ -591,7 +601,7 @@ async function openStore(id,pw,create,asAdmin,make){const el=document.getElement
   msg('読み込み中…');let r;try{r=await gs('loadStore',id,pw,create);}catch(e){return msg('通信できませんでした。電波のよい所でもう一度押してください');}
   if(make&&r.err==='notfound')return openStore(id,pw,true);
   if(make&&r.err==='pass')return msg('この店舗IDはもう使われています。別のIDにしてください');
-  if(make&&r.ok)toast('この店舗IDはもうあったので、そのお店を開きました');
+  if(make&&r.ok)return msg('この店舗IDはもう使われています。別のIDにしてください（自分のお店なら「戻る」を押して「開く」から）');
   if(r.err==='notfound'){msg('');const nb=el.querySelector('#lgNew');nb.innerHTML=`<p class="note" style="margin:0 0 8px">「<b></b>」はまだありません。このIDとパスコードで新しいお店を作りますか？</p><button class="go" id="lgCreate" style="width:100%">新しく作る</button>`;nb.querySelector('b').textContent=id;nb.querySelector('#lgCreate').onclick=()=>openStore(id,pw,true);return;}
   if(r.err==='pass'){const bx=el&&el.querySelector('#lgPwBox');if(bx&&bx.hidden){bx.hidden=false;return msg('このお店は前のパスコードで作られています。パスコードを入れて「開く」を押してください');}return msg('パスコードが違います');}if(!r.ok)return msg('開けませんでした（'+(r.err||'エラー')+'）');
   STORE={id,pass:pw,admin:!!asAdmin};REV=r.rev||0;dirty=false;if(!asAdmin)try{localStorage.setItem(LS+':login',JSON.stringify({id,pass:pw}));}catch(e){}

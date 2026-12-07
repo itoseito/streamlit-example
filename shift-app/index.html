@@ -233,7 +233,7 @@ const DEF={
   shifts:{wd:{E:{s:'09:00',e:'18:00',b:60},M:{s:'09:30',e:'20:30',b:90},LA:{s:'13:00',e:'22:00',b:60},LB:{s:'14:00',e:'22:00',b:60},E3:{s:'09:00',e:'19:00',b:60},M3:{s:'09:30',e:'21:30',b:90}},
           we:{E:{s:'09:00',e:'18:00',b:60},M:{s:'09:30',e:'18:30',b:60},L:{s:'11:00',e:'20:00',b:60},LB:{s:'12:00',e:'20:00',b:60},E3:{s:'09:30',e:'18:30',b:60},M3:{s:'09:30',e:'19:30',b:60}}},
   req:{wd:{E:1,M:1,L:2},we:{E:1,M:1,L:2}},ver:2,
-  plHours:8,maxStreak:6,offWish:3,shiftWish:2,trials:150,auto3:false
+  plHours:8,maxStreak:5,offWish:3,shiftWish:2,trials:150,auto3:false
 };
 const CODES={wd:['E','M','LA','LB'],we:['E','M','L','LB']};
 const NAME={E3:'早番(3人回し)',M3:'中番(3人回し)',E:'早番',M:'中番',LA:'遅番(13時)',LB:'遅番(14時)',L:'遅番'};
@@ -373,7 +373,7 @@ function trial(D,info,st,help,three){
     const sur=avail[i]-1-reqT(d);s+=avail[i]-1<3?-1000:sur<0?-100:Math.min(sur,3)*1.2;const out=avail[i]-reqT(d)-(hasHelp(i)?1:0),allow=hasHelp(i)?0:1;if(out>allow)s+=60*(out-allow);
     s-=offCnt[i]*0.6;
     let L=0;for(let j=i-1;j>=0&&!rest(k,j);j--)L++;let R=0;for(let j=i+1;j<n&&!rest(k,j);j++)R++;
-    if(L+R+1>st.maxStreak)s+=3;
+    const span=L+R+1;s+=span*1.5;if(span>st.maxStreak)s+=40;if(L>0&&R>0)s+=Math.min(L,R)*1.2;if(L===1||R===1)s-=2.5;
     return s+Math.random()*2.5;
   };
   for(let guard=0;need.some(v=>v>0)&&guard<400;guard++){
@@ -542,7 +542,7 @@ function sample(){
   w(ms[4],{'2026-12-11':'L','2026-12-23':'OFF'});
   return s;
 }
-function migrate(s){const st=s.settings;if(st.auto3===undefined)st.auto3=false;if(s.months)Object.values(s.months).forEach(M=>{if(M.three)for(const k in M.three)if(M.three[k]==='auto')delete M.three[k];});['wd','we'].forEach(k=>['E3','M3'].forEach(c=>{if(!st.shifts[k][c])st.shifts[k][c]={...DEF.shifts[k][c]};}));if(!st.shifts.we.LB)st.shifts.we.LB={...DEF.shifts.we.LB};if(!st.ver){st.req.wd.L=Math.max(st.req.wd.L,2);st.req.we.L=Math.max(st.req.we.L,2);st.ver=2;s.months&&Object.values(s.months).forEach(M=>{M.sched=null;M.undo=null;});}return s;}
+function migrate(s){const st=s.settings;if(st.auto3===undefined)st.auto3=false;if(s.months)Object.values(s.months).forEach(M=>{if(M.three)for(const k in M.three)if(M.three[k]==='auto')delete M.three[k];});['wd','we'].forEach(k=>['E3','M3'].forEach(c=>{if(!st.shifts[k][c])st.shifts[k][c]={...DEF.shifts[k][c]};}));if(!st.shifts.we.LB)st.shifts.we.LB={...DEF.shifts.we.LB};if(!st.v5){if(st.maxStreak===6)st.maxStreak=5;st.v5=1;}if(!st.ver){st.req.wd.L=Math.max(st.req.wd.L,2);st.req.we.L=Math.max(st.req.we.L,2);st.ver=2;s.months&&Object.values(s.months).forEach(M=>{M.sched=null;M.undo=null;});}return s;}
 function load(){try{const t=localStorage.getItem(LS);if(t){const s=JSON.parse(t);if(s&&s.members&&s.settings)return migrate(s);}}catch(e){}return null;}
 const CLOUD=!!(window.google&&google.script&&google.script.run);
 let STORE=null,REV=0,pushT=0,pushing=false,dirty=false;
@@ -828,7 +828,8 @@ function viewHelp(){
     <li>全員の時間を<b>目標ぴったり</b>にする。足りない・多い時は<b>遅番の始まる時間を30分〜1時間ずつ早める／遅らせる</b>（例 遅12・遅14:30）。早番・中番の時間は変えません</li>
     <li>早番・中番・遅番の回数が<b>人によって偏らない</b>ようにする</li>
     <li><b>3人の日はできるだけ作らない</b>。公休の数から計算してどうしても人が足りない日の数だけ「3人の日」になります（その日は3人回しかヘルプかを店長が選ぶ）</li>
-    <li>連続勤務は${S.settings.maxStreak}日まで。休み希望・早番/遅番希望を優先</li>
+    <li>休みは<b>月の中でなるべく均等</b>に散らして、連続勤務は<b>基本${S.settings.maxStreak}日まで</b>。${S.settings.maxStreak+1}連勤になるのは、休み希望・有給が続いた時や、その月の公休の数ではどうしても足りない時だけ（日曜が5回ある月に公休8日など）</li>
+    <li>そのうえで、休み希望・早番/遅番希望・好きな曜日などの<b>好み</b>を反映</li>
     <li>土祝の遅番は、${lateH('we','LB')}時始まりは<b>1人まで</b></li>
     <li><b>年末年始休み</b>（公休とは別）は2通り：<b>人ごと</b>はその人のマスを押して「年末年始休み」／<b>お店全体が休みの日</b>は日付を押して「年末年始休み」。最初から <b>12/29〜1/2 はお店全体の年末年始休み</b>（公休に入らない）。日曜日はいつもどおり定休日（公休に入る）です</li></ul>`)}
   ${sec('faq',10,'困ったとき',`<dl>

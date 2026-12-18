@@ -39,7 +39,8 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 input[type=number]{width:5em}
 .ctl .sp{flex:1}
 .sched-actions{display:flex;gap:8px;flex-wrap:wrap}
-@media(max-width:600px){.sched-actions{width:100%;gap:6px}.ctl .sched-actions button{flex:1;padding-inline:4px;font-size:14px;white-space:nowrap;min-height:44px}}
+.sched-actions.draft #resetSchedBtn{display:none}
+@media(max-width:600px){.sched-actions{width:100%;gap:6px}.ctl .sched-actions button{flex:1 1 42%;padding-inline:4px;font-size:14px;white-space:nowrap;min-height:44px}}
 .legend{display:flex;flex-wrap:wrap;gap:6px 8px;padding-block:12px 4px;font-size:13px;color:var(--mute)}
 .legend span{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px}
 .tabs{display:flex;gap:6px;padding-block:10px;overflow-x:auto}
@@ -196,7 +197,7 @@ td.cnt .short{background:var(--sun);color:#fff}
 <div class="band"><div class="wrap">
 <header>
   <div class="hd1">
-    <div><h1>シフト作成<small></small></h1><p class="sub">希望を入れて「自動作成」。マスを押すと手で直せます（📌 先に決めた所は残ります）。</p><div class="storebar" id="storebar" hidden></div></div>
+    <div><h1>シフト作成<small></small></h1><p class="sub">マスに勤務や休みを入れると📌固定。「自動作成」で残りを埋めます。</p><div class="storebar" id="storebar" hidden></div></div>
     <div class="mon"><button class="ic" data-act="prev" aria-label="前の月">‹</button><span id="monLbl"></span><button class="ic" data-act="next" aria-label="次の月">›</button></div>
   </div>
   <div class="ctl">
@@ -204,7 +205,8 @@ td.cnt .short{background:var(--sun);color:#fff}
     <label class="f">公休（日曜含む） <input id="offd" type="number" min="0" max="31"> 日</label><span class="note" id="offInfo" style="margin:0"></span>
     <span class="sp"></span>
     <div class="sched-actions">
-      <button data-act="resetSched" id="resetSchedBtn" disabled>リセット</button>
+      <button data-act="resetSched" id="resetSchedBtn" disabled>自動分をリセット</button>
+      <button data-act="refit" id="refitBtn" hidden>時間だけ調整</button>
       <button data-act="undo" id="undoBtn">元に戻す</button>
       <button class="go" data-act="gen">自動作成</button>
     </div>
@@ -501,6 +503,21 @@ function refit(){
   const g=info.map(x=>D.map(d=>cellCode(M,x.m,d)));fitHours(D,info,g);
   info.forEach((x,k)=>{const row=M.sched[x.m.id]=M.sched[x.m.id]||{};D.forEach((d,i)=>{if(CAT(g[k][i]))row[d.iso]=g[k][i];});});
 }
+function adjustHours(){
+  const M=mon(ym);
+  if(!M.sched)return;
+  const before=JSON.stringify(M.sched);
+  refit();
+  const changed=JSON.stringify(M.sched)!==before;
+  if(changed){
+    M.undo=before;
+    M.undoAuto3=Object.keys(M.three||{}).filter(iso=>M.three[iso]==='auto');
+    save();render();
+  }
+  const left=stats(ym,days(ym)).filter(x=>Math.abs(x.total-x.tgtAll)>=0.05).length;
+  toast(left?`目標と差がある人が${left}人います。固定と勤務時間を確認してください`:
+    changed?'未固定の遅番だけで目標に合わせました':'全員の時間が目標に合っています');
+}
 function set3(iso,on){const M=mon(ym);if(on){M.three=M.three||{};M.three[iso]='on';if(M.sched)Object.values(M.sched).forEach(row=>{if(row[iso]==='E')row[iso]='E3';if(row[iso]==='M')row[iso]='M3';});}else stop3(M,iso);refit();save();render();
   toast(on?'3人回しにしました（早・中を長めにして、時間も合わせ直しました）':'3人回しをやめました。足りない番はヘルプ列に出ます');}
 // 旧版と同じ形式で1回分だけ保存。文字列の "null" は作成前の表に戻すために使う。
@@ -515,7 +532,7 @@ function resetSchedule(){
   const M=mon(ym);
   if(!M.sched)return;
   const [y,m]=ymParts(ym);
-  if(!confirm(`${y}年${m}月の自動作成分をリセットしますか？\n希望休・有給・研修・固定した勤務や休み・ヘルプは残ります。\n「元に戻す」で1回前の表に戻せます。`))return;
+  if(!confirm(`${y}年${m}月の自動作成分だけを消しますか？\n\n残すもの\n・目標実働 ${fmtH(M.target)}h、公休 ${M.offTotal}日\n・メンバー ${S.members.length}人と個別設定\n・手入力、希望休、有給、研修、ヘルプ\n\nほかの月は変わりません。「元に戻す」で1回前の表に戻せます。`))return;
   rememberSchedule(M);
   // 旧データでは他店ヘルプや手入力の時間が作成結果にしかない場合がある。
   for(const [mid,row] of Object.entries(M.sched)){
@@ -527,7 +544,7 @@ function resetSchedule(){
   }
   clearAuto3(M);
   M.sched=null;
-  save();render();toast('リセットしました。勤務を固定してから残りを自動作成できます');
+  save();render();toast('自動作成分だけを消しました。設定と手入力は残っています');
 }
 function undoSchedule(M){
   if(!M.undo)return;
@@ -547,7 +564,7 @@ function generate(initial=false){
   if(!initial)rememberSchedule(M);
   M.three=M.three||{};clearAuto3(M);
   const hmap={};D.forEach(d=>{const h=helpOf(M,d.iso);if(h)hmap[d.iso]=h;});
-  info.forEach(x=>{const o={};const row=M.sched?.[x.m.id]||{},pr=M.pin?.[x.m.id]||{};let pOff=0;D.forEach(d=>{if(d.kind==='closed'||!inWork(x.m,d.iso))return;const w=x.w[d.iso];if(w==='PL'||w==='NY')return;if(String(w).startsWith('K:')){o[d.iso]=trCode(d.kind,w.slice(2));return;}let c=pr[d.iso];
+  info.forEach(x=>{const o={};const row=M.sched?.[x.m.id]||{},pr=M.pin?.[x.m.id]||{};let pOff=0;D.forEach(d=>{if(d.kind==='closed'||!inWork(x.m,d.iso))return;const w=x.w[d.iso];if(w==='PL'||w==='NY')return;if(String(w).startsWith('K:')){o[d.iso]=trainingCode(d,w,pr[d.iso]);return;}let c=pr[d.iso];
     if(c){if(c==='OFF'||c==='WOFF'){if(w==='OFF')c='WOFF';else{c='OFF';pOff++;}}o[d.iso]=c;return;}
     c=row[d.iso];if(c&&(CAT(c)==='O'||(parseT(c)&&!parseT(c).auto)))o[d.iso]=c;});x.outFix=o;x.needOff=Math.max(0,x.needOff-pOff);});
   const run=()=>{const th={};D.forEach(d=>{if(isThree(M,d.iso))th[d.iso]=1;});let best=null;for(let t=0;t<S.settings.trials;t++){const r=trial(D,info,S.settings,hmap,th);if(!best||r.cost<best.cost)best=r;}return best;};
@@ -561,11 +578,24 @@ function generate(initial=false){
 }
 
 /* ---------- 集計 ---------- */
+function trainingCode(d,w,pin){
+  const cat=w.slice(2);
+  return isTr(pin)&&parseT(pin).cat===cat?pin:trCode(d.kind,cat);
+}
+// 作成前の表・集計・コピーでも、固定した番と研修を同じ方法で読み取る。
 function cellCode(M,m,d){
-  if(d.kind==='closed')return 'C';if(inRet(m,d.iso))return 'PL';if(inTail(m,d.iso))return 'ROFF';if(!inWork(m,d.iso))return 'X';
-  const c=M.sched?.[m.id]?.[d.iso];const w=M.wishes[m.id]?.[d.iso];
-  if(w==='PL')return 'PL';if(w==='NY')return 'NY';if(c==='OFF'&&w==='OFF')return 'WOFF';if(c==='WOFF'&&w!=='OFF')return 'OFF';
-  return c||'';
+  const iso=d.iso;
+  if(d.kind==='closed')return 'C';if(inRet(m,iso))return 'PL';if(inTail(m,iso))return 'ROFF';if(!inWork(m,iso))return 'X';
+  const w=M.wishes[m.id]?.[iso],pin=pinOf(M,m.id,iso);
+  if(w==='PL'||w==='NY')return w;
+  if(String(w).startsWith('K:'))return trainingCode(d,w,pin);
+  let c=pin||M.sched?.[m.id]?.[iso]||'';
+  if(pin){
+    if(isThree(M,iso)&&(pin==='E'||pin==='M'))c=pin+'3';
+    if(!isThree(M,iso)&&(pin==='E3'||pin==='M3'))c=pin[0];
+  }
+  if((c==='OFF'||(!c&&!M.sched))&&w==='OFF')return 'WOFF';
+  return c==='WOFF'&&w!=='OFF'?'OFF':c;
 }
 function stats(v,D){
   const M=mon(v),st=S.settings,info=memberInfo(v,D);
@@ -703,6 +733,8 @@ function render(){
   $('undoBtn').disabled=!M.undo;
   $('resetSchedBtn').hidden=tab!=='sched';
   $('resetSchedBtn').disabled=!M.sched;
+  $('refitBtn').hidden=tab!=='sched'||!M.sched;
+  $('resetSchedBtn').parentElement.classList.toggle('draft',!M.sched);
   renderLegend();
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
   $('main').innerHTML=tab==='sched'?viewSched():tab==='wish'?viewWish():tab==='mem'?viewMem():tab==='help'?viewHelp():viewSet();
@@ -717,7 +749,7 @@ function rowCls(d){return `w${d.wd} k-${d.kind}${d.hol?' hol':''}${d.kind==='clo
 const short3=n=>{const a=[...String(n)];return a.length>4?a.slice(0,4).join(''):n;};
 function viewSched(){
   const M=mon(ym),D=days(ym),st=S.settings,ss=stats(ym,D);
-  const sample=S.sample?`<p class="note">サンプルのメンバーと希望が入っています。 <button data-act="clearSample">サンプルを消して始める</button></p>`:'';
+  const sample=S.sample?'<p class="note">サンプルのメンバーが入っています。「メンバー」で名前を編集するか、「設定」からサンプルを削除できます。</p>':'';
   if(!ss.length)return sample+`<p>メンバーがいません。「メンバー」タブで追加してください。</p>`;
   const warn=[];
   {const sh=st.shifts;let cap=0,low=0,slots=0;D.forEach(d=>{if(d.kind==='closed')return;const r=reqDay(M,d),L=CODES[d.kind].filter(c=>CAT(c)==='L').map(c=>shH(sh[d.kind][c]));const t3=isThree(M,d.iso),eh=shH(sh[d.kind][t3?'E3':'E']),mh=shH(sh[d.kind][t3?'M3':'M']);cap+=r.E*eh+r.M*mh+r.L*Math.max(...L);low+=r.E*eh+r.M*mh+r.L*Math.min(...L);slots+=r.E+r.M+r.L;const hc=helpOf(M,d.iso);if(hc){const hh=shH(sh[d.kind][hc]);cap-=hh;low-=hh;slots--;}});
@@ -736,7 +768,12 @@ function viewSched(){
         if((w==='E'||w==='L')&&CAT(c)!==w)warn.push(`${esc(x.m.name)}さん ${d.d}日の${NAME[w]}希望が入っていません`);
         if(w==='OFF'&&c!=='WOFF')warn.push(`${esc(x.m.name)}さん ${d.d}日の休み希望が入っていません`);});});
   }
-  const cards=ss.map(x=>{const dv=x.total-x.tgtAll;const cls=Math.abs(dv)<0.05?'good':'bad';const pct=x.tgtAll?Math.min(100,x.total/x.tgtAll*100):0;
+  const cards=ss.map(x=>{
+    if(!M.sched)return `<div class="sc"><b>${esc(x.m.name)}</b>
+      <div class="big"><small>目標 </small>${fmtH(x.tgtAll)}<small>h</small></div>
+      <div class="mt"><span>入力済み ${fmtH(x.total)}h</span><span>公休 ${x.off}日分を確保</span>
+      ${x.plN?`<span>有給 ${x.plN}日</span>`:''}${x.trn?`<span>研修 ${x.trn}日</span>`:''}${x.out?`<span>他店ヘルプ ${x.out}日</span>`:''}</div></div>`;
+    const dv=x.total-x.tgtAll;const cls=Math.abs(dv)<0.05?'good':'bad';const pct=x.tgtAll?Math.min(100,x.total/x.tgtAll*100):0;
     return `<div class="sc"><b title="${esc(x.m.name)}">${esc(x.m.name)}</b><div class="big">${fmtH(x.total)}<small> / ${fmtH(x.tgtAll)}h</small></div><div class="bar"><i style="width:${pct}%"></i></div><div class="mt"><span class="dv ${cls}">${Math.abs(dv)<0.05?'±0':(dv>0?'+':'')+fmtH(dv)}h</span><span>出勤${x.cn.E+x.cn.M+x.cn.L+x.out+x.trn}日</span><span>公休${x.off}日</span>${x.plN?`<span>有給${x.plN}日</span>`:''}${x.plN?`<span class="tot">公休＋有給 ${x.restAll}日</span>`:''}${x.nk?`<span>（別に年末年始休み${x.nk}日）</span>`:''}${x.out?`<span>他店ヘルプ${x.out}</span>`:''}${x.trn?`<span>研修${x.trn}日</span>`:''}${x.hw?`<span class="tot">休日出勤${x.hw}日（${fmtH(x.hwh)}h・目標外）</span>`:''}</div><div class="cn"><span class="p p-E">早${x.cn.E}</span><span class="p p-M">中${x.cn.M}</span><span class="p p-LA">遅${x.cn.L}</span></div></div>`;}).join('');
   {const hd=D.filter(d=>d.kind!=='closed'&&helpOf(M,d.iso));var helpCard=hd.length?`<div class="sc"><b>ヘルプに来る人</b><div class="big">${hd.length}<small> 日・${fmtH(hd.reduce((a,d)=>a+shH(shiftOf(d.kind,helpOf(M,d.iso))),0))}h</small></div><div class="mt" style="margin-top:6px">${hd.map(d=>`<span class="dv">${d.d}日 ${shortOf(d.kind,helpOf(M,d.iso))}${helpName(M,d.iso)?' '+esc(helpName(M,d.iso))+'さん':''}</span>`).join('')}</div></div>`:'';}
   const many=ss.length>8;
@@ -746,17 +783,17 @@ function viewSched(){
   const body=D.map(d=>{
     if(d.kind==='closed')return `<tr class="${rowCls(d)}">${dayCell(d)}<td class="cl" colspan="${ss.length+(anyHelp?1:0)}">${d.nk?'年末年始休み（公休に含まない）':'定休日'}</td><td class="cnt"></td></tr>`;
     const hcode=helpOf(M,d.iso);const cnt={E:0,M:0,L:0};if(CAT(hcode))cnt[CAT(hcode)]++;
-    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=M.sched?cellCode(M,x.m,d):(inRet(x.m,d.iso)?'PL':inTail(x.m,d.iso)?'ROFF':inWork(x.m,d.iso)?(w[d.iso]==='PL'?'PL':w[d.iso]==='NY'?'NY':String(w[d.iso]).startsWith('K:')?trCode(d.kind,w[d.iso].slice(2)):(pc=>pc==='OFF'&&w[d.iso]==='OFF'?'WOFF':pc)(pinOf(M,x.m.id,d.iso))||(w[d.iso]==='OFF'?'WOFF':'')):'X');const pn=inWork(x.m,d.iso)&&c!=='PL'&&c!=='NY'&&!!pinOf(M,x.m.id,d.iso);const ws=inWork(x.m,d.iso)?w[d.iso]:undefined;
+    const cells=ss.map(x=>{const w=M.wishes[x.m.id]||{};const c=cellCode(M,x.m,d);const pn=inWork(x.m,d.iso)&&c!=='PL'&&c!=='NY'&&!!pinOf(M,x.m.id,d.iso);const ws=inWork(x.m,d.iso)?w[d.iso]:undefined;
       if(CAT(c))cnt[CAT(c)]++;
       const mark=(ws==='E'||ws==='L')&&CAT(c)===ws?'<u>希</u>':'';const miss=M.sched&&(((ws==='E'||ws==='L')&&CAT(c)!==ws)||(ws==='OFF'&&c!=='WOFF'))?' miss':'';
-      return `<td class="c"${c==='X'||c==='ROFF'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${CAT(c)==='O'?'O o-'+CAT(baseC(c)):pcls(c)||'N'}${miss}${pn?' pin':''}">${inRet(x.m,d.iso)?'有給消化':CAT(c)==='O'?`<small>${isHol(c)?'休日出勤・':''}${isTr(c)?'研修':'ヘルプ'}</small>${shortOf(d.kind,c)}`:isHol(c)?`<small>休日出勤</small>${shortOf(d.kind,c)}`:c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
+      return `<td class="c"${c==='X'||c==='ROFF'||inRet(x.m,d.iso)?'':` data-act="cell" data-m="${x.m.id}" data-d="${d.iso}"`}><span class="p p-${CAT(c)==='O'?'O o-'+CAT(baseC(c)):pcls(c)||'N'}${miss}${pn?' pin':''}">${inRet(x.m,d.iso)?'有給消化':CAT(c)==='O'?`<small>${isHol(c)?'休日出勤・':''}${isTr(c)?'研修':'ヘルプ'}</small>${isTr(c)&&pn?esc(hm(parseT(c).s)+'-'+hm(parseT(c).e)):shortOf(d.kind,c)}`:isHol(c)?`<small>休日出勤</small>${shortOf(d.kind,c)}`:c?shortOf(d.kind,c):'・'}${mark}</span></td>`;}).join('');
     const r=reqDay(M,d);const tot=cnt.E+cnt.M+cnt.L,is3=isThree(M,d.iso),cand3=!is3&&!!M.sched&&M.three?.[d.iso]!=='off'&&tot===3&&cnt.E>=1&&cnt.M>=1&&cnt.L>=1;
     const ct=is3?'<span class="t3">3人回し</span>':M.sched?['E','M','L'].map(k=>`<span class="${k}${cnt[k]<r[k]||(k!=='L'&&cnt[k]>r[k])?' short':''}" title="${NAME[k]}">${cnt[k]}</span>`).join(''):'';
     const lk=is3?null:lackOf(d);const hc=`<td class="c" data-act="hcell" data-d="${d.iso}">${hcode?`<span class="p p-I hi-${CAT(hcode)}"><small>${esc(helpName(M,d.iso)||'ヘルプ')}</small>${shortOf(d.kind,hcode)}</span>`:lk?`<span class="p p-H">${Object.entries(lk).map(([c,n])=>(c==='L'?shortOf(d.kind,d.kind==='wd'?'LA':'L'):SHORT[c])+(n>1?'×'+n:'')).join('・')}不足</span>`:'<span class="p p-N">＋</span>'}</td>`;
     return `<tr class="${rowCls(d)}${is3?' three':cand3?' three-c':''}">${dayCell(d,is3?'on':cand3?'cand':null)}${cells}${hc}<td class="cnt">${ct}</td></tr>`;}).join('');
   const open=D.filter(d=>d.kind!=='closed').length,hol=D.filter(d=>d.hol&&d.kind!=='closed').map(d=>`${d.d}日 ${d.hol}`);
-  return `${sample}<div class="sum">${cards}${helpCard}</div>
-  ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">マスや日付を押して、決まっている勤務を先に固定できます。「自動作成」で残りを埋めます。</p>'}
+  return `${sample}<p class="note"><b>${M.sched?'作成済み':'作成前'}　目標実働 ${fmtH(M.target)}h ／ 公休 ${M.offTotal}日 ／ ${ss.length}人</b><br>${M.sched?'「時間だけ調整」は、手入力と休みを残して未固定の遅番の開始時刻だけを調整します。':'個別の目標は下のカードに表示しています。入力済み時間は有給を含み、休日出勤を除きます。'}</p><div class="sum">${cards}${helpCard}</div>
+  ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note"><b>入力中</b>　マスを押して遅番や休みを選ぶと📌固定されます。「自動作成」で残りを埋めます。</p>'}
   <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span>${pinCount(M)?`<span class="note" style="margin:0">📌 先に決めたマス ${pinCount(M)}</span><button data-act="unpinAll">固定を全部外す</button>`:''}<button data-act="copy">表をコピー</button></div>
   <div class="planner${many?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
   <p class="note" style="margin-top:10px">「ヘルプ」列のマスを押すと、ヘルプに来る人の名前と番を入れられます。白い枠で上に「ヘルプ」と出ている人は、その日は他の店にヘルプに行きます（時間はそのまま数えます）。他店ヘルプは自動では作りません。依頼が来たら、その人のマスを押して「ヘルプ（早・中・遅）」を選んでください。手で入れたヘルプは「自動作成」で作り直しても残ります。ヘルプが入る日はその分だけ他の人が休めるので、入れたら「自動作成」で作り直してください。点線は人が足りない番です。どうしても人が足りない日は、ヘルプ列のマスから「この日を3人回しにする」（早番・中番が長め：早長・中長）も選べます。ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと、その日を 平日／土曜・祝日／定休日（公休に含む）／年末年始休み（公休に含まない）から選べます。12月29〜31日は最初から年末年始休みです。</p>`;
@@ -791,6 +828,16 @@ function calcLeave(m){const n=parseInt(m.plLeft);if(!m.end||!(n>=0))return;if(n=
   const dt=new Date(m.end+'T00:00');let c=0,g=0;while(c<n&&g++<400){dt.setDate(dt.getDate()+1);if(kindOn(keyOf(dt))!=='closed')c++;}m.leaveEnd=keyOf(dt);}
 const pinOf=(M,mid,iso)=>(M.pin&&M.pin[mid]&&M.pin[mid][iso])||'';
 function setPin(M,mid,iso,c){M.pin=M.pin||{};const r=(M.pin[mid]=M.pin[mid]||{});if(c)r[iso]=c;else delete r[iso];}
+function releasePin(M,mid,iso){
+  const c=pinOf(M,mid,iso);
+  setPin(M,mid,iso,'');
+  // 手入力の時間や他店ヘルプは、古い形式の表から再び固定されないようにする。
+  if(M.sched?.[mid]&&(parseT(c)||CAT(c)==='O')){
+    const w=M.wishes[mid]?.[iso];
+    if(String(w).startsWith('K:'))M.sched[mid][iso]=trCode(kindOn(iso),w.slice(2));
+    else delete M.sched[mid][iso];
+  }
+}
 const pinCount=M=>Object.values(M.pin||{}).reduce((a,r)=>a+Object.keys(r).length,0);
 function stop3(M,iso){M.three=M.three||{};M.three[iso]='off';const nb=c=>c==='E3'?'E':c==='M3'?'M':c;Object.values(M.sched||{}).concat(Object.values(M.pin||{})).forEach(row=>{if(row&&row[iso])row[iso]=nb(row[iso]);});const h=M.help&&M.help[iso];if(typeof h==='string')M.help[iso]=nb(h);else if(h&&h.c)h.c=nb(h.c);}
 const isThree=(M,iso)=>{const v=M.three&&M.three[iso];return v==='on'||v==='auto';};
@@ -832,7 +879,7 @@ function viewHelp(){
     <li><p><kbd>希望・有給</kbd> タブで、みんなの休み希望・早番/遅番希望・有給を入れる</p></li>
     <li><p>上のピンクの <kbd>自動作成</kbd> を押す</p></li>
     <li><p><kbd>シフト表</kbd> で確認して、気になるマスを押して直す。できたら <kbd>表をコピー</kbd> でLINEなどに貼る</p></li></ol>
-    <div class="tip"><b>作り直す時</b>は、シフト表で <kbd>リセット</kbd>。表示中の月の自動作成分だけを消し、希望休・有給・研修・固定した勤務や休み・ヘルプは残します。マスや日付を押して勤務を固定し、<kbd>自動作成</kbd> で残りを埋めます。<br><kbd>元に戻す</kbd> で、直前のリセットまたは自動作成の前の表に1回だけ戻せます。</div>`)}
+    <div class="tip"><b>作り直す時</b>は、シフト表で <kbd>自動分をリセット</kbd>。表示中の月の自動作成分だけを消し、希望休・有給・研修・固定した勤務や休み・ヘルプは残します。マスや日付を押して勤務を固定し、<kbd>自動作成</kbd> で残りを埋めます。<br><kbd>元に戻す</kbd> で、直前のリセット・自動作成・時間調整の前の表に1回だけ戻せます。</div>`)}
   ${sec('mem',3,'メンバーを登録する',`<ul>
     <li><kbd>メンバー</kbd> タブの <kbd>＋ メンバー追加</kbd> で人を増やし、名前を入れる</li>
     <li>「休みの取り方・シフトの特徴」に<b>ふつうの文章</b>で書くと、自動で読み取ります<br><span class="note">例：「日曜に続けて月曜も休んで2連休にしたい」「水曜休みが好き」「遅番は苦手」</span></li>
@@ -863,6 +910,8 @@ function viewHelp(){
     <li><p><kbd>シフト表</kbd> で直したいマスを押す</p></li>
     <li><p>早番・中番・遅番・休み・有給・他店ヘルプから選ぶ</p></li>
     <li><p>時間がふつうと違う時は、一番上の <b>「時間を手入力」</b> で番・始まり・終わり・休憩を入れて <kbd>この時間にする</kbd></p></li></ol>
+    <p>研修や他店ヘルプは、マスの「勤務先・研修」で種類を選び、時間と休憩を指定します。研修は店の人数には入りません。来てもらう人は「ヘルプ」列で変更できます。</p>
+    <p>作成後の <kbd>時間だけ調整</kbd> は、休みと番を変えず、未固定の遅番の開始時刻を30分単位で調整します。人員も組み直す場合は <kbd>自動作成</kbd> を押してください。</p>
     <p style="margin-top:8px">休みの日に出てもらった時は、一番上の <b>「休日出勤」</b> にチェックしてから番を選びます（時間を変える時は手入力して <kbd>この時間にする</kbd>）。マスにピンクの枠と「休日出勤」が付き、時間は<b>目標（例 160h）とは別</b>に数えます（上のカードに「休日出勤◯日」と出ます）。</p>
     <div class="tip">手で選んだマスには <b>📌</b> が付き、<kbd>自動作成</kbd> で作り直しても<b>そのまま残ります</b>。自動にもどしたい時は、マスを押して <b>「📌 固定を外す」</b>（全部なら表の上の <kbd>固定を全部外す</kbd>）。<br><b>日付を押す</b>と、その日を「平日／土曜・祝日／定休日（公休に入る）／<b>年末年始休み</b>（公休に入らない）」から選べます。</div>`)}
   ${sec('pre',7,'先にシフトを決めてから自動作成',`<p>3人回しの日や、もう決まっている日は、<b>先に決めてから</b> <kbd>自動作成</kbd> するとその通りに作ります。</p>
@@ -908,10 +957,10 @@ function viewSet(){
   <p class="note">土祝の中番・遅番の休憩は1時間で仮置きしています。違う場合は直してください。月の時間合わせは遅番の開始時刻（平日13時/14時、土祝11時/12時）で行います。土祝で12時にするのは2人のうち1人までで、もう1人は必ず11時です。早番・中番の時間は変えません。</p></section>
   <section><h3>1日に必要な人数</h3><p class="note">早番・中番は「ちょうどこの人数」、遅番は「最低この人数」を絶対ルールとして守ります。出勤者が多い日は遅番を増やします（3人回し）。人が足りない日はシフト表に「ヘルプ」列が出て、必要な番を表示します。</p><div class="scroll" style="border:0"><table><thead><tr><th></th><th>早番</th><th>中番</th><th>遅番</th></tr></thead><tbody>${rq('wd')}${rq('we')}</tbody></table></div><p class="note">余った人は時間の調整に合わせて自動で振り分けます。</p></section>
   <section><h3>ルール</h3><div class="row">${num('offWish','休み希望','日まで')}${num('shiftWish','早番・遅番希望 合計','つまで')}${num('plHours','有給1日','時間換算',0.5)}${num('maxStreak','連勤の上限','日')}${num('trials','作成の試行回数','回',10)}<label class="f"><input type="checkbox" data-in="auto3" ${st.auto3?'checked':''} style="width:auto"> 人が足りない日を自動で3人回しにする</label></div><p class="note">ふだんはオフ：人が足りない日は遅番をヘルプで埋める前提で「ヘルプが必要」と出します。早番・中番・遅番は自分の店の人が最低1人ずつ必ず入ります。</p></section>
-  <section><h3>バックアップ</h3><p class="note">データはこのブラウザの中だけに保存されます。別の端末に移すときや念のための控えに使ってください。</p>
+  <section><h3>バックアップ</h3><p class="note">店舗でログイン中のデータは自動保存されます。別の端末に移すときや念のための控えに使ってください。</p>
    <div class="row"><button data-act="export">データを書き出す</button><button data-act="copyJson">書き出した内容をコピー</button><label class="f">ファイルから読み込む <input type="file" accept=".json,application/json" id="impFile"></label></div>
    <textarea id="json" placeholder="書き出した内容がここに出ます。ここに貼り付けて「読み込む」でも復元できます。"></textarea>
-   <div class="row" style="margin-top:8px"><button data-act="import">貼り付けた内容を読み込む</button><button data-act="reset">${delArm==='reset'?'本当にすべて消す':'すべて初期化'}</button></div></section></div>`;
+   <div class="row" style="margin-top:8px"><button data-act="import">貼り付けた内容を読み込む</button></div></section>${S.sample?'<section><h3>サンプルの整理</h3><button data-act="clearSample">サンプルのメンバーと全月の表を削除</button></section>':''}<section><h3>シフトの作り直し</h3><div class="row"><p class="note">シフト表の「自動分をリセット」で、設定と手入力を残して作り直せます。</p></div></section></div>`;
 }
 
 /* ---------- ポップアップ ---------- */
@@ -928,23 +977,31 @@ function closePop(){pop.hidden=true;}
 pop.addEventListener('click',e=>{const b=e.target.closest('[data-pi]');if(!b)return;const it=pop._items[+b.dataset.pi];closePop();it.fn();});
 function cellMenu(el,mid,iso){
   const M=mon(ym),d=days(ym).find(z=>z.iso===iso),m=S.members.find(z=>z.id===mid),st=S.settings;
-  const setCode=c=>{const w=(M.wishes[mid]=M.wishes[mid]||{});
-    if(c==='PL'||c==='NY'){w[iso]=c;setPin(M,mid,iso,'');}else{if(w[iso]==='PL'||w[iso]==='NY')delete w[iso];setPin(M,mid,iso,c);}
-    if(M.sched){M.sched[mid]=M.sched[mid]||{};M.sched[mid][iso]=c;}save();render();
-    if(c!=='PL'&&c!=='NY')toast(M.sched?'📌 決めました。「自動作成」で作り直してもこのマスは残ります':'📌 先に決めました。「自動作成」でほかのマスを埋めます');};
+  const setCode=c=>{
+    const w=(M.wishes[mid]=M.wishes[mid]||{});
+    if(c==='PL'||c==='NY'){w[iso]=c;setPin(M,mid,iso,'');}
+    else{
+      if(isTr(c))w[iso]='K:'+parseT(c).cat;
+      else if(w[iso]==='PL'||w[iso]==='NY'||String(w[iso]).startsWith('K:'))delete w[iso];
+      setPin(M,mid,iso,c);
+    }
+    if(M.sched){M.sched[mid]=M.sched[mid]||{};M.sched[mid][iso]=c;}
+    save();render();
+    if(c!=='PL'&&c!=='NY')toast('📌 固定しました。自動作成で残りを埋められます');
+  };
   const col={E:'var(--E)',M:'var(--M)',E3:'var(--E)',M3:'var(--M)',LA:'var(--LA)',LB:'var(--LB)',L:'var(--LA)','>E':'var(--E)','>M':'var(--M)','>LA':'var(--LA)','>LB':'var(--LB)','>L':'var(--LA)'};
   const mk=c=>{const x=st.shifts[d.kind][baseC(c)];return {t:nameOf(d.kind,c),note:`${x.s}–${x.e}`,col:col[c],fn:()=>{if(document.getElementById('tfhw')?.checked){setCode((c[0]==='>'?'>':'')+`T|${CAT(baseC(c))}|${x.s}|${x.e}|${+x.b||0}|H`);toast('休日出勤を入れました（目標時間とは別に数えます）');}else setCode(c);}};};
-  const items=[...(pinOf(M,mid,iso)?[{t:'📌 固定を外す（自動にまかせる）',col:'var(--card)',fn:()=>{setPin(M,mid,iso,'');save();render();toast('固定を外しました。次の「自動作成」で自動で決まります');}}]:[]),...dayCodes(M,d).map(mk),
+  const items=[...(pinOf(M,mid,iso)?[{t:'📌 固定を外す（自動にまかせる）',col:'var(--card)',fn:()=>{releasePin(M,mid,iso);save();render();toast('固定を外しました。希望・有給の内容は残ります');}}]:[]),...dayCodes(M,d).map(mk),
     {t:M.wishes[mid]?.[iso]==='OFF'?'休み（希望休）':'休み',col:'var(--off)',fn:()=>setCode('OFF')},{t:'有給',note:`${fmtH(st.plHours)}h`,col:'var(--PL)',fn:()=>setCode('PL')},{t:'年末年始休み',note:'公休とは別',col:'var(--PL)',fn:()=>setCode('NY')},
     ...CODES[d.kind].map(c=>'>'+c).map(mk)];
-  const cur=M.sched?.[mid]?.[iso]||pinOf(M,mid,iso)||'',ct=parseT(cur),base=ct||shiftOf(d.kind,CAT(cur)&&CAT(cur)!=='O'?baseC(cur):(CAT(cur)==='O'?baseC(cur):'E'))||{s:'09:00',e:'18:00',b:60};
+  const cur=cellCode(M,m,d),ct=parseT(cur),base=ct||shiftOf(d.kind,CAT(cur)&&CAT(cur)!=='O'?baseC(cur):(CAT(cur)==='O'?baseC(cur):'E'))||{s:'09:00',e:'18:00',b:60};
   const cat0=ct?ct.cat:(CAT(baseC(cur))||'E');
-  const offNow=cur==='OFF'||cur==='WOFF'||cur==='';
-  const form=`<div class="tf"><div class="r"><b>時間を手入力（急な変更・休日出勤）</b></div>
+  const form=`<div class="tf"><div class="r"><b>時間を手入力して固定</b></div>
    <label class="r" style="background:var(--warn);border-radius:10px;padding:8px 10px;font-size:15px"><input type="checkbox" id="tfhw" style="width:20px;height:20px"${ct&&ct.hol?' checked':''}> <b>休日出勤</b><span class="note" style="margin:0">チェックして下の番を選ぶ</span></label>
    <div class="seg" id="tfc">${['E','M','L'].map(c=>`<button type="button" data-c="${c}" aria-pressed="${c===cat0}">${NAME[c]}</button>`).join('')}</div>
    <div class="r"><input type="time" id="tfs" value="${esc(base.s)}"> 〜 <input type="time" id="tfe" value="${esc(base.e)}"></div>
-   <div class="r">休憩 <select id="tfb">${[0,30,45,60,90,120].map(v=>`<option value="${v}"${v===(+base.b||0)?' selected':''}>${v}分</option>`).join('')}</select> <label><input type="checkbox" id="tfo"${cur[0]==='>'?' checked':''}> 他店ヘルプ</label></div>
+   <div class="r">休憩 <select id="tfb">${[0,30,45,60,90,120].map(v=>`<option value="${v}"${v===(+base.b||0)?' selected':''}>${v}分</option>`).join('')}</select> </div>
+   <div class="r"><label>勤務先・研修 <select id="tfPlace"><option value="own">自店</option><option value="out"${cur[0]==='>'&&!isTr(cur)?' selected':''}>他店ヘルプ</option><option value="training"${isTr(cur)?' selected':''}>研修</option></select></label></div>
    <div class="r"><span id="tfh" class="note" style="margin:0"></span><button type="button" class="go" id="tfok" style="margin-left:auto;min-height:36px;padding:0 16px">この時間にする</button></div></div>`;
   openPop(el,`${m.name}さん ${d.d}日(${WD[d.wd]}) ${KIND[d.kind]}`,items,form);
   let cat=cat0;const q=id=>pop.querySelector(id);
@@ -952,13 +1009,17 @@ function cellMenu(el,mid,iso){
   pop.querySelectorAll('#tfc button').forEach(b=>b.onclick=e=>{e.stopPropagation();cat=b.dataset.c;pop.querySelectorAll('#tfc button').forEach(x=>x.setAttribute('aria-pressed',x===b));});
   ['#tfs','#tfe','#tfb'].forEach(id=>q(id).addEventListener('input',upd));upd();
   q('#tfok').onclick=e=>{e.stopPropagation();const s=q('#tfs').value,en=q('#tfe').value;if(!s||!en||toMin(en)<=toMin(s)){toast('終わりの時間は始まりより後にしてください');return;}
-    closePop();const hw=q('#tfhw').checked;setCode((q('#tfo').checked?'>':'')+`T|${cat}|${s}|${en}|${q('#tfb').value}`+(hw?'|H':''));toast(hw?'休日出勤を入れました（目標時間とは別に数えます）':'時間を変えました。「自動作成」で作り直してもこの日は残ります');};
+    const hw=q('#tfhw').checked,place=q('#tfPlace').value,br=q('#tfb').value;
+    if(place==='training'&&hw){toast('研修を入れるときは休日出勤のチェックを外してください');return;}
+    if(toMin(en)-toMin(s)<=+br){toast('休憩時間を確認してください');return;}
+    closePop();setCode((place==='own'?'':'>')+`T|${cat}|${s}|${en}|${br}`+(place==='training'?'|K':hw?'|H':''));
+    if(hw)toast('休日出勤を入れました（目標時間とは別に数えます）');};
 }
 function dayPlan(el,d){
   const M=mon(ym),iso=d.iso,t3=isThree(M,iso);
   const ms=S.members.filter(m=>inWork(m,iso));
   const codes=[...dayCodes(M,d),'OFF'];
-  const rows=ms.map(m=>{const w=M.wishes[m.id]?.[iso];if(w==='PL'||w==='NY')return `<div class="dr"><b>${esc(m.name)}</b><span class="note" style="margin:0">${w==='PL'?'有給':'年末年始休み'}（希望・有給タブで変更）</span></div>`;
+  const rows=ms.map(m=>{const w=M.wishes[m.id]?.[iso];if(w==='PL'||w==='NY'||String(w).startsWith('K:'))return `<div class="dr"><b>${esc(m.name)}</b><span class="note" style="margin:0">${w==='PL'?'有給':w==='NY'?'年末年始休み':'研修'}（表のマスで変更）</span></div>`;
     let cur=pinOf(M,m.id,iso);if(t3&&(cur==='E'||cur==='M'))cur+='3';if(!t3&&(cur==='E3'||cur==='M3'))cur=cur[0];if(cur==='WOFF')cur='OFF';
     const opts=[['','おまかせ（自動）'],...codes.map(c=>[c,c==='OFF'?'休み':nameOf(d.kind,c)+' '+shiftOf(d.kind,c).s+'–'+shiftOf(d.kind,c).e])];
     if(cur&&!codes.includes(cur))opts.push([cur,'今の設定（'+shortOf(d.kind,cur)+'）']);
@@ -967,7 +1028,7 @@ function dayPlan(el,d){
    <div class="r" style="display:flex;justify-content:flex-end;margin:0 2px 6px"><button type="button" class="go" id="dpok" style="min-height:40px;padding:0 18px">この日を決める</button></div>`;
   openPop(el,`📌 ${d.d}日(${WD[d.wd]}) のシフトを先に決める`,[],form);
   pop.querySelector('#dpok').onclick=e=>{e.stopPropagation();let k=0;
-    pop.querySelectorAll('select[data-pm]').forEach(sel=>{const mid=sel.dataset.pm,v=sel.value;setPin(M,mid,iso,v);if(v){k++;if(M.sched){M.sched[mid]=M.sched[mid]||{};M.sched[mid][iso]=v;}}});
+    pop.querySelectorAll('select[data-pm]').forEach(sel=>{const mid=sel.dataset.pm,v=sel.value;if(!v){releasePin(M,mid,iso);return;}setPin(M,mid,iso,v);if(v){k++;if(M.sched){M.sched[mid]=M.sched[mid]||{};M.sched[mid][iso]=v;}}});
     closePop();save();render();toast(k?`📌 ${d.d}日を${k}人分決めました。「自動作成」で残りを埋めます`:`${d.d}日はぜんぶ自動にしました`);};
 }
 function helpMenu(el,iso){
@@ -998,7 +1059,14 @@ function wishMenu(el,mid,iso){
   const w=M.wishes[mid]||{},cur=w[iso]||'';const v=Object.entries(w).filter(([k])=>k.startsWith(ym)&&k!==iso&&inWork(m,k)).map(([,x])=>x);
   const offN=v.filter(x=>x==='OFF').length,shN=v.filter(x=>x==='E'||x==='L').length;
   const others=S.members.filter(o=>o.id!==mid&&M.wishes[o.id]?.[iso]==='OFF');
-  const set=c=>{const ww=(M.wishes[mid]=M.wishes[mid]||{});if(c)ww[iso]=c;else delete ww[iso];
+  const set=c=>{
+    if(c===cur)return;
+    const ww=(M.wishes[mid]=M.wishes[mid]||{}),pin=pinOf(M,mid,iso);
+    if(pin&&(isTr(pin)||c==='PL'||c==='NY'||String(c).startsWith('K:'))){
+      if(!confirm('この日の固定を外して、希望の変更を反映しますか？'))return;
+      setPin(M,mid,iso,'');
+    }
+    if(c)ww[iso]=c;else delete ww[iso];
     if(M.sched?.[mid]&&(c==='PL'||cur==='PL'||c==='NY'||cur==='NY'||String(c).startsWith('K:')||String(cur).startsWith('K:'))){if(String(c).startsWith('K:'))M.sched[mid][iso]=trCode(d.kind,c.slice(2));else delete M.sched[mid][iso];}save();render();};
   const offDis=offN>=st.offWish?`${st.offWish}日まで`:others.length>=2?`${others.map(o=>o.name).join('・')}さんが希望済み（2人まで）`:'';
   const shDis=shN>=st.shiftWish?`合計${st.shiftWish}つまで`:'';
@@ -1019,7 +1087,7 @@ function shiftMonth(k){const [y,m]=ymParts(ym);const d=new Date(y,m-1+k,1);ym=`$
 function tsv(){
   const M=mon(ym),D=days(ym),ss=stats(ym,D);
   const head=['名前',...D.map(d=>`${d.d}(${WD[d.wd]})`),'実働','有給','合計','目標','差'];
-  const lines=[head,...ss.map(x=>[x.m.name,...D.map(d=>{const c=cellCode(M,x.m,d);return c==='C'?'定休':(isHol(c)?'休出 ':'')+(isTr(c)?'研修 ':CAT(c)==='O'?'ヘルプ出 ':'')+shortOf(d.kind,c);}),fmtH(x.h),x.plN,fmtH(x.total),fmtH(x.tgtAll),fmtH(x.total-x.tgtAll)])];
+  const lines=[head,...ss.map(x=>[x.m.name,...D.map(d=>{const c=cellCode(M,x.m,d);return c==='C'?'定休':(isHol(c)?'休出 ':'')+(isTr(c)?'研修 ':CAT(c)==='O'?'ヘルプ出 ':'')+(isTr(c)&&pinOf(M,x.m.id,d.iso)?parseT(c).s+'-'+parseT(c).e:shortOf(d.kind,c));}),fmtH(x.h),x.plN,fmtH(x.total),fmtH(x.tgtAll),fmtH(x.total-x.tgtAll)])];
   const st=S.settings;const hrow=D.map(d=>{if(d.kind==='closed')return '';const hc=helpOf(M,d.iso);if(hc)return shortOf(d.kind,hc)+(helpName(M,d.iso)?' '+helpName(M,d.iso):'');const r=reqDay(M,d),cnt=cntDay(M,ss,d);return '不足:'+['E','M','L'].filter(c=>cnt[c]<r[c]).map(c=>(c==='L'?shortOf(d.kind,d.kind==='wd'?'LA':'L'):SHORT[c])+(r[c]-cnt[c]>1?'×'+(r[c]-cnt[c]):'')).join('・');});
   for(let j=0;j<hrow.length;j++)if(hrow[j]==='不足:')hrow[j]='';if(hrow.some(Boolean))lines.push(['ヘルプ',...hrow]);
   return lines.map(r=>r.join('\t')).join('\n');
@@ -1030,12 +1098,13 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-tab],[data-act]');if(!t)return;
   if(t.dataset.tab){tab=t.dataset.tab;delArm=null;closePop();render();return;}
   const a=t.dataset.act,mid=t.dataset.m,M=mon(ym);const mi=S.members.findIndex(z=>z.id===mid);const m=S.members[mi];
-  if(a!=='del'&&a!=='reset')delArm=null;
+  if(a!=='del')delArm=null;
   switch(a){
     case 'prev':shiftMonth(-1);break;
     case 'next':shiftMonth(1);break;
     case 'gen':t.disabled=true;t.textContent='作成中…';setTimeout(()=>{try{generate();}finally{t.disabled=false;t.textContent='自動作成';}},30);break;
     case 'resetSched':resetSchedule();break;
+    case 'refit':adjustHours();break;
     case 'undo':undoSchedule(M);break;
     case 'cell':e.stopPropagation();cellMenu(t,mid,t.dataset.d);break;
     case 'jump':document.getElementById(t.dataset.id)?.scrollIntoView({behavior:'smooth',block:'start'});break;
@@ -1051,9 +1120,10 @@ document.addEventListener('click',e=>{
       openPop(t,`${d.d}日(${WD[d.wd]})`,[...pre,...['wd','we','closed','closedX'].map(k=>({t:(d.st===k?'✓ ':'')+'日の種類：'+KIND[k],note:k===auto?'いつもの':'',col:col[k],fn:()=>setSt(k)}))]);break;}
     case 'mk3':e.stopPropagation();set3(t.dataset.d,true);break;
     case 'no3':{e.stopPropagation();const iso=t.dataset.d;M.three=M.three||{};M.three[iso]='off';save();render();const hc=document.querySelector(`td[data-act=hcell][data-d="${iso}"]`);if(hc)helpMenu(hc,iso);break;}
-    case 'unpinAll':if(!confirm('📌 先に決めたマスを全部外しますか？（今のシフト表はそのまま。次の「自動作成」から自動になります）'))break;M.pin={};save();render();toast('固定を全部外しました');break;
+    case 'unpinAll':if(!confirm('📌 先に決めたマスを全部外しますか？（手入力した時間と他店勤務の固定も外れます。希望・有給は残ります）'))break;for(const [id,row] of Object.entries(M.pin||{}))for(const iso of Object.keys(row))releasePin(M,id,iso);M.pin={};save();render();toast('固定を全部外しました');break;
     case 'copy':copyText(tsv(),'コピーしました。Excelやスプレッドシートに貼り付けできます');break;
-    case 'clearSample':S={v:1,members:[],settings:S.settings,months:{},lastTarget:174};mon(ym);save();tab='mem';render();toast('サンプルを消しました。メンバーを追加してください');break;
+    case 'clearSample':if(!S.sample||!confirm('サンプルのメンバーと全月の表・希望を削除しますか？自動作成分だけを消す場合はキャンセルしてください。'))break;
+      S={v:1,members:[],settings:S.settings,months:{},lastTarget:M.target,lastYm:ym};mon(ym).offTotal=M.offTotal;save();tab='mem';render();toast('サンプルを消しました。メンバーを追加してください');break;
     case 'add':S.members.push({id:uid(),name:`メンバー${S.members.length+1}`,note:'',pref:parseNote(''),start:'',end:'',target:''});S.sample=false;save();render();break;
     case 'up':case 'down':{const j=mi+(a==='up'?-1:1);if(j<0||j>=S.members.length)break;[S.members[mi],S.members[j]]=[S.members[j],S.members[mi]];save();render();break;}
     case 'del':if(delArm!==mid){delArm=mid;render();break;}S.members.splice(mi,1);delArm=null;save();render();toast('削除しました');break;
@@ -1063,11 +1133,11 @@ document.addEventListener('click',e=>{
     case 'export':$('json').value=JSON.stringify(S);toast('下の欄に書き出しました');break;
     case 'copyJson':copyText($('json').value||JSON.stringify(S),'コピーしました');break;
     case 'import':importText($('json').value);break;
-    case 'reset':if(delArm!=='reset'){delArm='reset';render();break;}delArm=null;S={v:1,members:[],settings:JSON.parse(JSON.stringify(DEF)),months:{},lastTarget:174};mon(ym);save();render();toast('初期化しました');break;
   }
 });
 function importText(t){try{const s=JSON.parse(t);if(!s.members||!s.settings)throw 0;S=s;save();render();toast('読み込みました');}catch(e){toast('読み込めませんでした。書き出した内容をそのまま貼り付けてください');}}
 document.addEventListener('change',e=>{
+  if(e.target.id==='offd'&&tab==='sched'){render();return;}
   if(e.target.id==='impFile'){const f=e.target.files[0];if(f)f.text().then(importText);return;}
   const el=e.target.closest('select[data-in]');if(!el)return;const m=S.members.find(z=>z.id===el.dataset.m);
   if(el.dataset.in==='pshift')m.pref.shift=el.value;if(el.dataset.in==='pavoid')m.pref.avoid=el.value;save();
@@ -1098,7 +1168,7 @@ function start(data,cloud){
   const newSample=!existing||(existing.sample&&existing.sv!==2);
   S=newSample?sample():existing;
   ym=S.sample?SAMPLE_YM:(()=>{const n=new Date();const d=new Date(n.getFullYear(),n.getMonth()+1,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;})();
-  if(S.lastYm&&!S.sample)ym=S.lastYm;
+  if(S.lastYm&&(!S.sample||S.months[S.lastYm]))ym=S.lastYm;
   mon(ym);
   if(newSample){render();generate(true);}else render();
 }

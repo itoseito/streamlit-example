@@ -38,6 +38,8 @@ label.f{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mute)
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:6px 10px}
 input[type=number]{width:5em}
 .ctl .sp{flex:1}
+.sched-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){.sched-actions{width:100%;gap:6px}.ctl .sched-actions button{flex:1;padding-inline:4px;font-size:14px;white-space:nowrap;min-height:44px}}
 .legend{display:flex;flex-wrap:wrap;gap:6px 8px;padding-block:12px 4px;font-size:13px;color:var(--mute)}
 .legend span{display:inline-flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 4px}
 .tabs{display:flex;gap:6px;padding-block:10px;overflow-x:auto}
@@ -180,7 +182,7 @@ td.cnt .short{background:var(--sun);color:#fff}
 .set textarea{width:100%;min-height:90px;font-size:13px;font-family:ui-monospace,monospace}
 .scroll{overflow-x:auto}
 .login{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px}
-.login .lg{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:26px 22px;width:100%;max-width:360px;display:grid;gap:12px}
+.login .lg{background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:26px 22px;width:100%;max-width:360px;max-height:100%;overflow:auto;display:grid;gap:12px}
 .login h2{margin:0;font-size:26px;font-weight:800}
 .login label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .login input{font:inherit;font-size:17px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
@@ -201,8 +203,11 @@ td.cnt .short{background:var(--sun);color:#fff}
     <label class="f">目標実働 <input id="tgt" type="number" min="0" step="0.5"> h</label>
     <label class="f">公休（日曜含む） <input id="offd" type="number" min="0" max="31"> 日</label><span class="note" id="offInfo" style="margin:0"></span>
     <span class="sp"></span>
-    <button data-act="undo" id="undoBtn">元に戻す</button>
-    <button class="go" data-act="gen">自動作成</button>
+    <div class="sched-actions">
+      <button data-act="resetSched" id="resetSchedBtn" disabled>リセット</button>
+      <button data-act="undo" id="undoBtn">元に戻す</button>
+      <button class="go" data-act="gen">自動作成</button>
+    </div>
   </div>
 </header>
 <div class="legend" id="legend"></div>
@@ -498,10 +503,49 @@ function refit(){
 }
 function set3(iso,on){const M=mon(ym);if(on){M.three=M.three||{};M.three[iso]='on';if(M.sched)Object.values(M.sched).forEach(row=>{if(row[iso]==='E')row[iso]='E3';if(row[iso]==='M')row[iso]='M3';});}else stop3(M,iso);refit();save();render();
   toast(on?'3人回しにしました（早・中を長めにして、時間も合わせ直しました）':'3人回しをやめました。足りない番はヘルプ列に出ます');}
-function generate(){
+// 旧版と同じ形式で1回分だけ保存。文字列の "null" は作成前の表に戻すために使う。
+function rememberSchedule(M){
+  M.undo=JSON.stringify(M.sched??null);
+  M.undoAuto3=Object.keys(M.three||{}).filter(iso=>M.three[iso]==='auto');
+}
+function clearAuto3(M){
+  for(const iso of Object.keys(M.three||{}))if(M.three[iso]==='auto')delete M.three[iso];
+}
+function resetSchedule(){
+  const M=mon(ym);
+  if(!M.sched)return;
+  const [y,m]=ymParts(ym);
+  if(!confirm(`${y}年${m}月の自動作成分をリセットしますか？\n希望休・有給・研修・固定した勤務や休み・ヘルプは残ります。\n「元に戻す」で1回前の表に戻せます。`))return;
+  rememberSchedule(M);
+  // 旧データでは他店ヘルプや手入力の時間が作成結果にしかない場合がある。
+  for(const [mid,row] of Object.entries(M.sched)){
+    for(const [iso,c] of Object.entries(row||{})){
+      if(!c||pinOf(M,mid,iso)||String(M.wishes[mid]?.[iso]).startsWith('K:'))continue;
+      const t=parseT(c);
+      if(CAT(c)==='O'||(t&&!t.auto))setPin(M,mid,iso,c);
+    }
+  }
+  clearAuto3(M);
+  M.sched=null;
+  save();render();toast('リセットしました。勤務を固定してから残りを自動作成できます');
+}
+function undoSchedule(M){
+  if(!M.undo)return;
+  M.sched=JSON.parse(M.undo);
+  if(M.undoAuto3){
+    clearAuto3(M);
+    M.three=M.three||{};
+    for(const iso of M.undoAuto3)if(!M.three[iso])M.three[iso]='auto';
+    delete M.undoAuto3;
+  }
+  M.undo=null;
+  save();render();toast('1回前の表に戻しました');
+}
+function generate(initial=false){
   const M=mon(ym),D=days(ym),info=memberInfo(ym,D);
   if(!info.length){toast('先にメンバーを登録してください');return;}
-  M.three=M.three||{};for(const k in M.three)if(M.three[k]==='auto')delete M.three[k];
+  if(!initial)rememberSchedule(M);
+  M.three=M.three||{};clearAuto3(M);
   const hmap={};D.forEach(d=>{const h=helpOf(M,d.iso);if(h)hmap[d.iso]=h;});
   info.forEach(x=>{const o={};const row=M.sched?.[x.m.id]||{},pr=M.pin?.[x.m.id]||{};let pOff=0;D.forEach(d=>{if(d.kind==='closed'||!inWork(x.m,d.iso))return;const w=x.w[d.iso];if(w==='PL'||w==='NY')return;if(String(w).startsWith('K:')){o[d.iso]=trCode(d.kind,w.slice(2));return;}let c=pr[d.iso];
     if(c){if(c==='OFF'||c==='WOFF'){if(w==='OFF')c='WOFF';else{c='OFF';pOff++;}}o[d.iso]=c;return;}
@@ -511,7 +555,6 @@ function generate(){
   if(S.settings.auto3===true){let added=0;D.forEach(d=>{if(d.kind==='closed'||M.three[d.iso]||helpOf(M,d.iso))return;const r=S.settings.req[d.kind];const cnt={E:0,M:0,L:0};best.g.forEach(row=>{const c=CAT(row[d.i]);if(c)cnt[c]++;});
     if(cnt.E+cnt.M+cnt.L===3&&r.L>=2){M.three[d.iso]='auto';added++;}});if(added)best=run();}
   fitHours(D,info,best.g);
-  M.undo=M.sched?JSON.stringify(M.sched):null;
   const sched={};
   info.forEach((x,k)=>{const row={};D.forEach(d=>{if(d.kind!=='closed')row[d.iso]=best.g[k][d.i];});sched[x.m.id]=row;});
   M.sched=sched;save();render();toast(pinCount(M)?'作成しました（📌のマスはそのまま残しています）':'作成しました。気になるセルは押して直せます');
@@ -559,7 +602,6 @@ async function push(){if(pushing){clearTimeout(pushT);pushT=setTimeout(push,800)
     else{setSync('⚠ 保存できませんでした');}
   }catch(e){dirty=true;setSync('⚠ 通信できません（あとで自動保存）');clearTimeout(pushT);pushT=setTimeout(push,15000);}
   pushing=false;}
-const PW='1211'; // 全店舗共通（パスコード入力は廃止）
 const oldServer=e=>/not found|見つかりません|is not a function|unknown/i.test(String(e&&e.message||e));
 function passModal(title,fields,onOk){const el=document.createElement('div');el.className='login';el.id='pwModal';el.style.zIndex=60;
   el.innerHTML=`<div class="lg"><h2></h2>${fields.map(f=>`<label>${f.l}<input type="${f.t||'password'}" data-k="${f.k}" autocomplete="${f.ac||'new-password'}" autocapitalize="off" value="${esc(f.v||'')}"></label>`).join('')}<div class="row2"><button class="go" id="pmOk">変える</button><button id="pmNo">やめる</button></div><p class="note" id="pmMsg" style="margin:0;color:var(--sun)"></p></div>`;
@@ -580,10 +622,10 @@ function storeBar(){const el=document.getElementById('storebar');if(!CLOUD||!STO
   el.querySelector('#logout').onclick=()=>{if(dirty&&!confirm('まだ保存されていない変更があります。ログアウトしますか？'))return;try{localStorage.removeItem(LS+':login');localStorage.removeItem(LS+':admin');}catch(e){}location.reload();};
   if(STORE.admin){const t=el.querySelector('#toList');t.hidden=false;t.onclick=()=>{if(dirty&&!confirm('まだ保存されていない変更があります。一覧に戻りますか？'))return;location.reload();};el.querySelector('b').textContent=STORE.id+'（管理者）';}}
 function loginView(msg){let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.className='login';document.body.appendChild(el);}
-  el.innerHTML=`<div class="lg"><h2>シフト作成</h2><p class="note" style="margin:0">お店の「店舗ID」を入れて「開く」。同じIDなら、どのスマホ・PCからでも同じシフトが開けます。</p>
-  <p class="note" style="margin:0">はじめての人は、好きな店舗ID（半角英数字。例 shibuya）を決めて「新しく作る」を押してください。</p>
+  el.innerHTML=`<div class="lg"><h2>シフト作成</h2><p class="note" style="margin:0">店舗IDと店舗パスコードを入力して「開く」を押してください。</p>
+  <p class="note" style="margin:0">パスコードがわからない場合は管理者に確認してください。店舗を初めて登録する場合だけ「新しく作る」を押してください。</p>
   <label>店舗ID（半角英数字）<input id="lgId" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="例 shibuya"></label>
-  <label id="lgPwBox" hidden>パスコード<input id="lgPw" type="password" autocomplete="current-password"></label>
+  <label id="lgPwBox">店舗パスコード<input id="lgPw" type="password" autocomplete="current-password"></label>
   <div class="row2"><button class="go" id="lgOpen">開く</button><button id="lgMake">新しく作る</button></div><p class="note" id="lgMsg" style="margin:0;color:var(--sun)"></p><div id="lgNew"></div>
   <button class="chip" id="lgAdmin" style="justify-self:start">管理者として全店舗を見る</button></div>`;
   let saved=null;try{saved=JSON.parse(localStorage.getItem(LS+':login')||'null');}catch(e){}
@@ -595,13 +637,15 @@ function loginView(msg){let el=document.getElementById('login');if(!el){el=docum
   el.querySelector('#lgMake').onclick=()=>makeView(el.querySelector('#lgId').value.trim().toLowerCase());}
 function makeView(id0){const el=document.getElementById('login');
   el.innerHTML=`<div class="lg"><h2>新しいお店を作る</h2>
-  <p class="note" style="margin:0">お店の<b>店舗ID</b>を決めてください。次から、このIDを入れて開きます。</p>
+  <p class="note" style="margin:0"><b>店舗IDと店舗パスコード</b>を決めてください。次回のログインに必要です。</p>
   <ul class="note" style="margin:0;padding-left:1.2em"><li>半角の英字・数字（2〜30文字）</li><li>例：shibuya、shinjuku2、ikebukuro</li><li>あとから変えられないので、つづりに気をつけてください</li></ul>
   <label>店舗ID<input id="lgId" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="例 shibuya"></label>
-  <div class="row2"><button class="go" id="mkOk">このIDで作る</button><button id="mkBack">戻る</button></div><p class="note" id="lgMsg" style="margin:0;color:var(--sun)"></p><div id="lgNew"></div><label id="lgPwBox" hidden><input id="lgPw"></label></div>`;
+  <label>店舗パスコード（4文字以上）<input id="lgPw" type="password" autocomplete="new-password"></label>
+  <label>もう一度入力<input id="lgPw2" type="password" autocomplete="new-password"></label>
+  <div class="row2"><button class="go" id="mkOk">このIDで作る</button><button id="mkBack">戻る</button></div><p class="note" id="lgMsg" style="margin:0;color:var(--sun)"></p><div id="lgNew"></div></div>`;
   const f=el.querySelector('#lgId');f.value=id0||'';f.focus();
   el.querySelector('#mkBack').onclick=()=>loginView();
-  const go=()=>{const id=f.value.trim().toLowerCase();if(!id){el.querySelector('#lgMsg').textContent='店舗IDを入れてください';return;}openStore(id,'',false,false,true);};
+  const go=()=>{const id=f.value.trim().toLowerCase();if(!id){el.querySelector('#lgMsg').textContent='店舗IDを入れてください';return;}const pw=el.querySelector('#lgPw').value;if(pw!==el.querySelector('#lgPw2').value){el.querySelector('#lgMsg').textContent='パスコードが一致しません';return;}openStore(id,pw,false,false,true);};
   el.querySelector('#mkOk').onclick=go;f.onkeydown=e=>{if(e.key==='Enter')go();};}
 async function adminView(ap){let el=document.getElementById('login');if(!el){el=document.createElement('div');el.id='login';el.className='login';document.body.appendChild(el);}
   try{ap=ap||JSON.parse(localStorage.getItem(LS+':admin')||'null');}catch(e){}
@@ -612,8 +656,10 @@ async function adminView(ap){let el=document.getElementById('login');if(!el){el=
   if(!r.ok){try{localStorage.removeItem(LS+':admin');}catch(e){}return adminView();}
   const fmt=t=>{if(!t)return '';const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${pad(d.getMinutes())}`;};
   const b=box(`<h2>全店舗（${r.stores.length}）</h2><div id="alist" style="display:grid;gap:8px"></div>
-   <h3 style="margin:8px 0 0;font-size:16px">店舗を作る</h3><p class="note" style="margin:0">店長さんには、ここで作った店舗IDを伝えるだけでOKです（店長さんが自分で作ることもできます）。</p>
+   <h3 style="margin:8px 0 0;font-size:16px">店舗を作る</h3><p class="note" style="margin:0">店長さんには店舗IDと店舗パスコードを個別に伝えてください。</p>
    <label>店舗ID（半角英数字）<input id="nid" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+   <label>店舗パスコード（4文字以上）<input id="npw" type="password" autocomplete="new-password"></label>
+   <label>もう一度入力<input id="npw2" type="password" autocomplete="new-password"></label>
    <div class="row2"><button class="go" id="nok">作る</button><button id="aout">管理者をやめる</button></div><p class="note" id="amsg" style="margin:0;color:var(--sun)"></p>`);
   const list=b.querySelector('#alist');
   r.stores.forEach(st=>{const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px';
@@ -622,7 +668,9 @@ async function adminView(ap){let el=document.getElementById('login');if(!el){el=
     const [o,c]=row.querySelectorAll('button');o.onclick=()=>openStore(st.id,ap,false,true);c.onclick=()=>delStore(ap,st.id);list.appendChild(row);});
   if(!r.stores.length)list.innerHTML='<p class="note" style="margin:0">まだ店舗がありません</p>';
   b.querySelector('#aout').onclick=()=>{try{localStorage.removeItem(LS+':admin');}catch(e){}loginView();};
-  b.querySelector('#nok').onclick=async()=>{const id=b.querySelector('#nid').value.trim().toLowerCase(),pw=PW,m=b.querySelector('#amsg');
+  b.querySelector('#nok').onclick=async()=>{const id=b.querySelector('#nid').value.trim().toLowerCase(),pw=b.querySelector('#npw').value,m=b.querySelector('#amsg');
+    if(pw.trim().length<4)return m.textContent='店舗パスコードを4文字以上で入力してください';
+    if(pw!==b.querySelector('#npw2').value)return m.textContent='パスコードが一致しません';
     if(!/^[a-z0-9_-]{2,30}$/.test(id))return m.textContent='店舗IDは半角の英字・数字で2〜30文字にしてください';if(r.stores.some(x=>x.id===id))return m.textContent='その店舗IDはもうあります';
     m.textContent='保存中…';let q;try{q=await gs('adminSetStore',ap,id,pw);}catch(e){return m.textContent='通信できませんでした';}
     if(!q.ok)return m.textContent='保存できませんでした';toast(`${id} を作りました`);adminView(ap);};}
@@ -632,15 +680,15 @@ async function delStore(ap,id){
   let q;try{q=await gs('adminDeleteStore',ap,id);}catch(e){if(oldServer(e)){alert(`今の設定では、アプリから削除できません。\n\nGoogleドライブの「シフト作成データ（消さないでください）」というスプレッドシートを開き、「stores」シートの「${id}」の行を、行ごと削除してください（左の行番号を長押し →「行を削除」）。`);return;}toast('通信できませんでした');return;}
   if(!q.ok){toast('削除できませんでした');return;}toast(`${id} を削除しました`);adminView(ap);}
 async function openStore(id,pw,create,asAdmin,make){const el=document.getElementById('login');const msg=t=>{const m=el&&el.querySelector('#lgMsg');if(m)m.textContent=t;else if(t)toast(t);};
-  pw=pw||PW;
   if(!/^[a-z0-9_-]{2,30}$/.test(id))return msg('店舗IDは半角の英字・数字で2〜30文字にしてください（例 shibuya）');
+  if(!pw||pw.length<4||((make||create)&&pw.trim().length<4))return msg('店舗パスコードを4文字以上で入力してください');
   if(create&&!asAdmin&&!confirm(`店舗ID「${id}」で新しいお店を作ります。\nつづりは合っていますか？`))return msg('');
   msg('読み込み中…');let r;try{r=await gs('loadStore',id,pw,create);}catch(e){return msg('通信できませんでした。電波のよい所でもう一度押してください');}
   if(make&&r.err==='notfound')return openStore(id,pw,true);
   if(make&&r.err==='pass')return msg('この店舗IDはもう使われています。別のIDにしてください');
   if(make&&r.ok)return msg('この店舗IDはもう使われています。別のIDにしてください（自分のお店なら「戻る」を押して「開く」から）');
-  if(r.err==='notfound'){msg('');const nb=el.querySelector('#lgNew');nb.innerHTML=`<p class="note" style="margin:0 0 8px">「<b></b>」はまだありません。このIDとパスコードで新しいお店を作りますか？</p><button class="go" id="lgCreate" style="width:100%">新しく作る</button>`;nb.querySelector('b').textContent=id;nb.querySelector('#lgCreate').onclick=()=>openStore(id,pw,true);return;}
-  if(r.err==='pass')return msg('このお店は開けませんでした。管理者に連絡してください');if(!r.ok)return msg('開けませんでした（'+(r.err||'エラー')+'）');
+  if(r.err==='notfound')return msg('その店舗IDはありません。つづりを確認してください。新しい店舗は「新しく作る」から登録できます。');
+  if(r.err==='pass')return msg('店舗パスコードを確認してください。不明な場合は管理者に連絡してください');if(!r.ok)return msg('開けませんでした（'+(r.err||'エラー')+'）');
   STORE={id,pass:pw,admin:!!asAdmin};REV=r.rev||0;dirty=false;if(!asAdmin)try{localStorage.setItem(LS+':login',JSON.stringify({id,pass:pw}));}catch(e){}
   let data=null;try{data=r.data?JSON.parse(r.data):null;}catch(e){}
   if(!data){try{const t=localStorage.getItem(LS);const o=t&&JSON.parse(t);if(r.created&&o&&o.members&&!o.sample&&confirm('この端末に入っているデータを、このお店に引き継ぎますか？'))data=o;}catch(e){}}
@@ -653,6 +701,8 @@ function render(){
   const M=mon(ym);const [y,m]=ymParts(ym);
   $('monLbl').textContent=`${y}年${m}月`;$('tgt').value=M.target;$('offd').value=M.offTotal;offInfo();
   $('undoBtn').disabled=!M.undo;
+  $('resetSchedBtn').hidden=tab!=='sched';
+  $('resetSchedBtn').disabled=!M.sched;
   renderLegend();
   document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===tab));
   $('main').innerHTML=tab==='sched'?viewSched():tab==='wish'?viewWish():tab==='mem'?viewMem():tab==='help'?viewHelp():viewSet();
@@ -706,7 +756,7 @@ function viewSched(){
     return `<tr class="${rowCls(d)}${is3?' three':cand3?' three-c':''}">${dayCell(d,is3?'on':cand3?'cand':null)}${cells}${hc}<td class="cnt">${ct}</td></tr>`;}).join('');
   const open=D.filter(d=>d.kind!=='closed').length,hol=D.filter(d=>d.hol&&d.kind!=='closed').map(d=>`${d.d}日 ${d.hol}`);
   return `${sample}<div class="sum">${cards}${helpCard}</div>
-  ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">まだ作成していません。希望・有給を入れてから「自動作成」を押してください。</p>'}
+  ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note">マスや日付を押して、決まっている勤務を先に固定できます。「自動作成」で残りを埋めます。</p>'}
   <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span>${pinCount(M)?`<span class="note" style="margin:0">📌 先に決めたマス ${pinCount(M)}</span><button data-act="unpinAll">固定を全部外す</button>`:''}<button data-act="copy">表をコピー</button></div>
   <div class="planner${many?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
   <p class="note" style="margin-top:10px">「ヘルプ」列のマスを押すと、ヘルプに来る人の名前と番を入れられます。白い枠で上に「ヘルプ」と出ている人は、その日は他の店にヘルプに行きます（時間はそのまま数えます）。他店ヘルプは自動では作りません。依頼が来たら、その人のマスを押して「ヘルプ（早・中・遅）」を選んでください。手で入れたヘルプは「自動作成」で作り直しても残ります。ヘルプが入る日はその分だけ他の人が休めるので、入れたら「自動作成」で作り直してください。点線は人が足りない番です。どうしても人が足りない日は、ヘルプ列のマスから「この日を3人回しにする」（早番・中番が長め：早長・中長）も選べます。ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと、その日を 平日／土曜・祝日／定休日（公休に含む）／年末年始休み（公休に含まない）から選べます。12月29〜31日は最初から年末年始休みです。</p>`;
@@ -774,15 +824,15 @@ function viewHelp(){
   <div class="toc">${toc.map(([id,l],i)=>`<button class="chip" data-act="jump" data-id="man-${id}">${i+1}. ${l}</button>`).join('')}</div>
   ${sec('login',1,'はじめて開くとき',`<ol class="steps">
     <li><p>もらったURLをスマホで開く（ホーム画面に追加しておくと便利）</p></li>
-    <li><p><b>店舗ID</b>（半角英数字。例 shibuya）を入れる。パスコードはいりません</p></li>
-    <li><p>はじめては <kbd>新しく作る</kbd>（つづりの確認が出ます）、2回目からは <kbd>開く</kbd></p></li></ol>
-    <div class="tip">一度開いたスマホは、次から自動で開きます。同じIDなら、別のスマホやPCでも同じシフトが見られます。<br>やめる時は上の <kbd>ログアウト</kbd>。<br><b>IDを間違えて作った時</b>は、正しいIDで作り直して、管理者に間違えたIDを消してもらってください。</div>`)}
+    <li><p><b>店舗ID</b>と<b>店舗パスコード</b>を入れる</p></li>
+    <li><p>登録済みのお店は <kbd>開く</kbd>。未登録のお店だけ <kbd>新しく作る</kbd> でIDとパスコードを決めます</p></li></ol>
+    <div class="tip">一度開いたスマホは、次から自動で開きます。別の端末やログアウト後は、同じIDとパスコードで開いてください。<br>やめる時は上の <kbd>ログアウト</kbd>。<br><b>IDを間違えて作った時</b>は、正しいIDで作り直して、管理者に間違えたIDを消してもらってください。</div>`)}
   ${sec('flow',2,'毎月の流れ（4ステップ）',`<ol class="steps">
     <li><p>上の <kbd>‹</kbd> <kbd>›</kbd> で月を選び、<b>目標実働</b>（例 160h）と<b>公休</b>（日曜を含めた休みの数。例 8日）を入れる</p></li>
     <li><p><kbd>希望・有給</kbd> タブで、みんなの休み希望・早番/遅番希望・有給を入れる</p></li>
     <li><p>上のピンクの <kbd>自動作成</kbd> を押す</p></li>
     <li><p><kbd>シフト表</kbd> で確認して、気になるマスを押して直す。できたら <kbd>表をコピー</kbd> でLINEなどに貼る</p></li></ol>
-    <div class="tip"><b>やり直したい時</b>は <kbd>元に戻す</kbd>。何回でも <kbd>自動作成</kbd> を押して、良いものを選んでOKです。</div>`)}
+    <div class="tip"><b>作り直す時</b>は、シフト表で <kbd>リセット</kbd>。表示中の月の自動作成分だけを消し、希望休・有給・研修・固定した勤務や休み・ヘルプは残します。マスや日付を押して勤務を固定し、<kbd>自動作成</kbd> で残りを埋めます。<br><kbd>元に戻す</kbd> で、直前のリセットまたは自動作成の前の表に1回だけ戻せます。</div>`)}
   ${sec('mem',3,'メンバーを登録する',`<ul>
     <li><kbd>メンバー</kbd> タブの <kbd>＋ メンバー追加</kbd> で人を増やし、名前を入れる</li>
     <li>「休みの取り方・シフトの特徴」に<b>ふつうの文章</b>で書くと、自動で読み取ります<br><span class="note">例：「日曜に続けて月曜も休んで2連休にしたい」「水曜休みが好き」「遅番は苦手」</span></li>
@@ -841,11 +891,11 @@ function viewHelp(){
     <dt>「他の端末で更新されています」と出る</dt><dd>上の <kbd>開き直す</kbd> を押すと最新になります（2台で同時に直した時に出ます）</dd>
     <dt>店舗IDを間違えて作った</dt><dd>正しいIDで <kbd>新しく作る</kbd> をやり直してください。間違えたIDは、管理者が全店舗一覧の <kbd>削除</kbd> で消します（入れたシフトは消えるので、正しいIDの方で入れ直し）</dd>
     <dt>店舗IDを忘れた</dt><dd>管理者に聞いてください（全店舗一覧に全部出ています）</dd>
-    <dt>データが消えた？</dt><dd>同じ店舗IDで開けば戻ります。データはスマホではなく、ネット上に保存されています</dd></dl>`)}
+    <dt>データが消えた？</dt><dd>同じ店舗IDとパスコードで開いてください。データはスマホではなく、ネット上に保存されています</dd></dl>`)}
   ${sec('admin',11,'管理者（全店舗を見る人）',`<ol class="steps">
     <li><p>ログイン画面の <kbd>管理者として全店舗を見る</kbd> → 管理者パスコード</p></li>
     <li><p>全店舗の一覧と最終更新が見られます。<kbd>開く</kbd> でそのお店のシフトを確認・修正</p></li>
-    <li><p>下の欄で <b>お店を作る</b>（店長さんにはIDを伝えるだけ）。間違えて作ったIDは <kbd>削除</kbd></p></li></ol>`)}
+    <li><p>下の欄で <b>お店を作る</b>（店長さんに店舗IDと店舗パスコードを個別に伝える）。間違えて作ったIDは <kbd>削除</kbd></p></li></ol>`)}
   </div>`;
 }
 function viewSet(){
@@ -985,7 +1035,8 @@ document.addEventListener('click',e=>{
     case 'prev':shiftMonth(-1);break;
     case 'next':shiftMonth(1);break;
     case 'gen':t.disabled=true;t.textContent='作成中…';setTimeout(()=>{try{generate();}finally{t.disabled=false;t.textContent='自動作成';}},30);break;
-    case 'undo':if(M.undo){M.sched=JSON.parse(M.undo);M.undo=null;save();render();toast('1回前に戻しました');}break;
+    case 'resetSched':resetSchedule();break;
+    case 'undo':undoSchedule(M);break;
     case 'cell':e.stopPropagation();cellMenu(t,mid,t.dataset.d);break;
     case 'jump':document.getElementById(t.dataset.id)?.scrollIntoView({behavior:'smooth',block:'start'});break;
     case 'hcell':e.stopPropagation();helpMenu(t,t.dataset.d);break;
@@ -1043,12 +1094,13 @@ addEventListener('scroll',()=>{if(!pop.hidden&&Math.abs(scrollY-(pop._y||0))>80)
 
 
 function start(data,cloud){
-  S=(data&&data.members)?migrate(data):cloud?sample():(load()||sample());
-  if(S.sample&&S.sv!==2)S=sample();
+  const existing=(data&&data.members)?migrate(data):cloud?null:load();
+  const newSample=!existing||(existing.sample&&existing.sv!==2);
+  S=newSample?sample():existing;
   ym=S.sample?SAMPLE_YM:(()=>{const n=new Date();const d=new Date(n.getFullYear(),n.getMonth()+1,1);return `${d.getFullYear()}-${pad(d.getMonth()+1)}`;})();
   if(S.lastYm&&!S.sample)ym=S.lastYm;
   mon(ym);
-  if(S.sample&&!S.months[SAMPLE_YM]?.sched){render();generate();}else render();
+  if(newSample){render();generate(true);}else render();
 }
 addEventListener('pagehide',()=>{if(S){S.lastYm=ym;try{localStorage.setItem(lsKey(),JSON.stringify(S));}catch(e){}if(CLOUD&&STORE&&dirty){clearTimeout(pushT);push();}}});
 window.claude?.hot?.snapshot?.(()=>S);

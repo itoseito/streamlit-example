@@ -1105,10 +1105,19 @@ function testEntry(M,m,d){
   if(!t||![t.s,t.e].every(v=>/^([01]?\d|2[0-3]):[0-5]\d$/.test(v))||!Number.isInteger(+t.b)||+t.b<0||shH(t)<=0)
     throw Error(m.name+'さんの'+d.d+'日の勤務時間を確認してください。');
   const a=+t.s.replace(':',''),b=+t.e.replace(':',''),r=Math.floor(t.b/60)*100+(t.b%60);
-  const labels={'900/1800/100':'C① 早（8h）','930/2030/130':'C③ 中（平）','930/1830/100':'C④ 中（土）',
-    '1300/2200/100':'C⑤ 遅（平）','1400/2200/100':'C⑨ 遅（平）','1100/2000/100':'C⑥ 遅（土）','1200/2000/100':'C⑥ 遅（土）'};
+  const labels={'900/1800/100':'C① 早（8h）','930/2030/130':'C③ 中（平）','930/1830/100':'C④ 中（土）'};
   const place=isTr(c)?'研修':CAT(c)==='O'?'他店ヘルプ':isHol(c)?'休日出勤':'';
-  const label=leave?'有休':labels[[a,b,r].join('/')]||'手入力';
+  // 手入力と自動調整は時刻が同じでも区別する。勤務時間は変更しない。
+  const code=baseC(c),custom=parseT(c),late=CAT(code)==='L';
+  const preset=custom&&(custom.hol||custom.tr)&&CODES[d.kind].some(k=>{
+    const x=S.settings.shifts[d.kind][k];
+    return CAT(k)===custom.cat&&x&&x.s===t.s&&x.e===t.e&&+x.b===+t.b;
+  });
+  let label=leave?'有休':'手入力';
+  if(!leave&&(!custom||custom.auto||preset)){
+    if(late)label=d.kind==='we'?'C⑥ 遅（土）':code==='LB'||a===1400&&b===2200&&r===100?'C⑨ 遅（平）':'C⑤ 遅（平）';
+    else label=labels[[a,b,r].join('/')]||'手入力';
+  }
   return [place,a,b,r,label];
 }
 function testRoster(){

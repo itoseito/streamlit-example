@@ -801,7 +801,7 @@ function viewSched(){
   const open=D.filter(d=>d.kind!=='closed').length,hol=D.filter(d=>d.hol&&d.kind!=='closed').map(d=>`${d.d}日 ${d.hol}`);
   return `${sample}<p class="note"><b>${M.sched?'作成済み':'作成前'}　目標実働 ${fmtH(M.target)}h ／ 公休 ${M.offTotal}日 ／ ${ss.length}人</b><br>${M.sched?'「時間だけ調整」は、手入力と休みを残して未固定の遅番の開始時刻だけを調整します。':'個別の目標は下のカードに表示しています。入力済み時間は有給を含み、休日出勤を除きます。'}</p><div class="sum">${cards}${helpCard}</div>
   ${M.sched?(warn.length?`<div class="warn"><b>確認してね</b><ul style="margin:4px 0 0;padding:0">${warn.slice(0,12).map(t=>`<li>${t}</li>`).join('')}${warn.length>12?`<li>ほか${warn.length-12}件</li>`:''}</ul></div>`:'<p class="ok">人数・時間・希望、ぜんぶ条件どおりです</p>'):'<p class="note"><b>入力中</b>　マスを押して遅番や休みを選ぶと📌固定されます。「自動作成」で残りを埋めます。</p>'}
-  <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span>${pinCount(M)?`<span class="note" style="margin:0">📌 先に決めたマス ${pinCount(M)}</span><button data-act="unpinAll">固定を全部外す</button>`:''}<button data-act="copy">表をコピー</button>${CLOUD&&STORE?'<button class="go" data-act="sendTest"'+(M.sched?'':' disabled')+'>実行（TESTに反映）</button>':''}</div>
+  <div class="row"><span class="note" style="margin:0">営業日${open}日・休日${M.offTotal}日（定休${closedN(ym)}＋その他${extraOff(ym)}）${hol.length?'・土祝パターン：'+esc(hol.join('、')):''}</span>${pinCount(M)?`<span class="note" style="margin:0">📌 先に決めたマス ${pinCount(M)}</span><button data-act="unpinAll">固定を全部外す</button>`:''}<button data-act="copy">表をコピー</button>${CLOUD&&STORE?'<button class="go" data-act="sendMonthSheet"'+(M.sched?'':' disabled')+'>実行（月別シートに反映）</button>':''}</div>
   <div class="planner${many?' many':''}"><table class="pl"><thead>${head}</thead><tbody>${body}</tbody></table></div>
   <p class="note" style="margin-top:10px">「ヘルプ」列のマスを押すと、ヘルプに来る人の名前と番を入れられます。白い枠で上に「ヘルプ」と出ている人は、その日は他の店にヘルプに行きます（時間はそのまま数えます）。他店ヘルプは自動では作りません。依頼が来たら、その人のマスを押して「ヘルプ（早・中・遅）」を選んでください。手で入れたヘルプは「自動作成」で作り直しても残ります。ヘルプが入る日はその分だけ他の人が休めるので、入れたら「自動作成」で作り直してください。点線は人が足りない番です。どうしても人が足りない日は、ヘルプ列のマスから「この日を3人回しにする」（早番・中番が長め：早長・中長）も選べます。ピンクの枠「希休」は休み希望、右上の「希」は早番・遅番希望が通った日。ピンクの外枠は希望と違う日、斜線の「在籍外」はメンバー画面の入社・異動日より前か最終日より後の日です。日付を押すと、その日を 平日／土曜・祝日／定休日（公休に含む）／年末年始休み（公休に含まない）から選べます。12月29〜31日は最初から年末年始休みです。</p>`;
 }
@@ -886,7 +886,7 @@ function viewHelp(){
     <li><p><kbd>希望・有給</kbd> タブで、みんなの休み希望・早番/遅番希望・有給を入れる</p></li>
     <li><p>上のピンクの <kbd>自動作成</kbd> を押す</p></li>
     <li><p><kbd>シフト表</kbd> で確認して、気になるマスを押して直す。できたら <kbd>表をコピー</kbd> でLINEなどに貼る</p></li></ol>
-    <div class="tip"><b>TESTに送る時</b>は保存完了後に <kbd>実行（TESTに反映）</kbd> を押します。年月と名前を照合し、転記先と上書き対象を確認して実行してください。TESTの実働計算式・合計・メモはそのままです。シフト表の「元に戻す」はスプレッドシートには適用されません。</div>
+    <div class="tip"><b>スプレッドシートに送る時</b>は保存完了後に <kbd>実行（月別シートに反映）</kbd> を押します。表示中の月と名前を確認し、実行すると「2027年2月」のように月ごとのタブができます。同じ月の再実行では選んだ人の勤務を更新し、実働の計算式やメモは残します。シフト表の「元に戻す」はスプレッドシートには適用されません。</div>
     <div class="tip"><b>作り直す時</b>は、シフト表で <kbd>自動分をリセット</kbd>。表示中の月の自動作成分だけを消し、希望休・有給・研修・固定した勤務や休み・ヘルプは残します。マスや日付を押して勤務を固定し、<kbd>自動作成</kbd> で残りを埋めます。<br><kbd>元に戻す</kbd> で、直前のリセット・自動作成・時間調整の前の表に1回だけ戻せます。</div>`)}
   ${sec('mem',3,'メンバーを登録する',`<ul>
     <li><kbd>メンバー</kbd> タブの <kbd>＋ メンバー追加</kbd> で人を増やし、名前を入れる</li>
@@ -1092,7 +1092,7 @@ function wishMenu(el,mid,iso){
 /* ---------- 操作 ---------- */
 let delArm=null;
 function shiftMonth(k){const [y,m]=ymParts(ym);const d=new Date(y,m-1+k,1);ym=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;S.lastYm=ym;mon(ym);save();render();}
-/* TEST勤務表。日付・氏名・数式・メモは転記しない。 */
+/* 月別の勤務表。タブ、日付、数式はサーバーで管理する。 */
 function testEntry(M,m,d){
   if(!act(m,d.iso))return null;
   const c=cellCode(M,m,d);
@@ -1101,7 +1101,7 @@ function testEntry(M,m,d){
   if(c==='NY'||(c==='C'&&d.nk))return ['','','','','年末年始休暇'];
   if(['OFF','WOFF','ROFF','C'].includes(c))return ['','','','','休'];
   const leave=c==='PL',t=leave?{s:'09:00',e:'18:00',b:60}:shiftOf(d.kind,c);
-  if(leave&&Number(S.settings.plHours)!==8)throw Error('TESTの有休は8時間換算です。設定が違うため中止しました。');
+  if(leave&&Number(S.settings.plHours)!==8)throw Error('月別シートの有休は8時間換算です。設定が違うため中止しました。');
   if(!t||![t.s,t.e].every(v=>/^([01]?\d|2[0-3]):[0-5]\d$/.test(v))||!Number.isInteger(+t.b)||+t.b<0||shH(t)<=0)
     throw Error(m.name+'さんの'+d.d+'日の勤務時間を確認してください。');
   const a=+t.s.replace(':',''),b=+t.e.replace(':',''),r=Math.floor(t.b/60)*100+(t.b%60);
@@ -1121,13 +1121,14 @@ function testMatch(name,names){
   const matches=names.map((n,i)=>n&&key(n)===key(name)?i:-1).filter(i=>i>=0);
   return matches.length===1?matches[0]:-1;
 }
-async function sendTest(){
+async function sendMonthSheet(){
   if($('testDialog'))return;
   if(!CLOUD||!STORE)return toast('店長用URLで店舗を開いてください');
   if(pushing||dirty||$('sync')?.textContent.includes('⚠'))return alert('保存完了後に実行してください。競合した場合は開き直してください。');
   let roster;
   try{roster=testRoster();}catch(e){return alert(e.message);}
   const session=STORE,month=ym,rev=REV;
+  const [year,num]=ymParts(month),title=year+'年'+num+'月';
   const el=document.createElement('dialog');el.id='testDialog';document.body.appendChild(el);
   const close=()=>{el.close();el.remove();};
   el.oncancel=e=>{e.preventDefault();if(!el.dataset.busy)close();};
@@ -1135,12 +1136,12 @@ async function sendTest(){
     el.innerHTML='<h2>'+esc(title)+'</h2>'+body+'<div class="row"><button id="testCancel">閉じる</button></div>';
     $('testCancel').onclick=close;
   };
-  const msg=t=>show('TESTへの反映','<p>'+esc(t)+'</p>');
+  const msg=t=>show(title+'の反映','<p>'+esc(t)+'</p>');
   const request=async data=>{
     if(STORE!==session||month!==ym||rev!==REV||dirty||pushing||JSON.stringify(testRoster())!==JSON.stringify(roster))
       throw Error('表が変わりました。いったん閉じて、もう一度実行してください。');
-    const result=await gs('writeTestShift',session.id,session.pass,rev,month,data).catch(()=>null);
-    if(!result)throw Error('通信結果を確認できません。TESTを確認してからやり直してください。');
+    const result=await gs('writeMonthShift',session.id,session.pass,rev,month,data).catch(()=>null);
+    if(!result)throw Error('通信結果を確認できません。スプレッドシートを確認してからやり直してください。');
     if(!result.ok)throw Error(result.message||'反映できませんでした。店舗と対象月を確認してください。');
     return result;
   };
@@ -1148,7 +1149,9 @@ async function sendTest(){
   try{
     const preview=await request(null);
     if(!el.isConnected)return;
-    const names=preview.names;
+    if(preview.title!==title||typeof preview.creating!=='boolean'||!preview.stamp)
+      throw Error('反映先を確認できません。画面を更新してください。');
+    const names=preview.names,action=preview.creating?'新規作成':'更新';
     const pairs=roster.map(p=>{
       const n=testMatch(p.name,names);
       return '<label>'+esc(p.name)+'<select><option value="-1">転記先を選択</option>'+
@@ -1156,11 +1159,12 @@ async function sendTest(){
         '<option value="-2">この人は反映しない</option></select></label>';
     }).join('');
     const received=days(ym).filter(d=>helpOf(mon(ym),d.iso)).length;
-    show('TESTに反映する人を確認','<p><b>'+esc(preview.store)+' ／ '+esc(month)+'</b><br>アプリの名前ごとに、転記先を確認してください。</p>'+pairs+
+    show(title+'を'+action,'<p><b>'+esc(preview.store)+' ／ '+days(month).length+'日間</b><br>'+
+      (preview.creating?'確定すると新しいタブを作ります。':'選んだ人の勤務を同じタブに反映します。')+'名前の対応を確認してください。</p>'+pairs+
       '<p class="note">在籍外と選ばなかった人は変更しません。研修・他店ヘルプは店舗欄に記入します。休日出勤もシートの実働に含まれます。'+
       (received?'応援に来る人の専用欄がないため、ヘルプ列の'+received+'日分は対象外です。':'')+'</p>'+
       '<p class="note">リンクを知っている人が閲覧できる場合があります。共有範囲を確認してください。</p>'+
-      '<p id="testCount" role="status"></p><button class="go" id="testSubmit">実行してTESTに反映</button>');
+      '<p id="testCount" role="status"></p><button class="go" id="testSubmit">'+esc(title)+(preview.creating?'を作成して反映':'を更新')+'</button>');
     const selects=Array.from(el.querySelectorAll('select')),btn=$('testSubmit');
     let entries=[];
     function update(){
@@ -1175,12 +1179,12 @@ async function sendTest(){
     selects.forEach(s=>s.onchange=update);update();
     btn.onclick=async()=>{
       if(el.dataset.busy||btn.disabled)return;
-      if(!confirm(month+' のTESTに反映しますか？\n'+$('testCount').textContent+'\n元のシートは変更しません。'))return;
+      if(!confirm('「'+title+'」を'+action+'しますか？\n'+$('testCount').textContent+'\n他のタブは変更しません。'))return;
       el.dataset.busy='1';btn.disabled=true;$('testCancel').disabled=true;selects.forEach(s=>s.disabled=true);btn.textContent='書き込みと確認中…';
       try{
         const r=await request({stamp:preview.stamp,entries});
-        show('TESTに反映しました','<p>'+esc(month)+' ／ '+entries.length+'人・延べ'+Number(r.count)+'日分を確認しました。</p>'+
-          (/^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(r.url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">TESTを開く</a>':''));
+        show(title+'を'+action+'しました','<p>'+entries.length+'人・延べ'+Number(r.count)+'日分を確認しました。</p>'+
+          (/^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(r.url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(r.url)+'">'+esc(title)+'を開く</a>':''));
       }catch(e){msg(e.message);}finally{delete el.dataset.busy;}
     };
   }catch(e){if(el.isConnected)msg(e.message);}
@@ -1223,7 +1227,7 @@ document.addEventListener('click',e=>{
     case 'mk3':e.stopPropagation();set3(t.dataset.d,true);break;
     case 'no3':{e.stopPropagation();const iso=t.dataset.d;M.three=M.three||{};M.three[iso]='off';save();render();const hc=document.querySelector(`td[data-act=hcell][data-d="${iso}"]`);if(hc)helpMenu(hc,iso);break;}
     case 'unpinAll':if(!confirm('📌 先に決めたマスを全部外しますか？（手入力した時間と他店勤務の固定も外れます。希望・有給は残ります）'))break;for(const [id,row] of Object.entries(M.pin||{}))for(const iso of Object.keys(row))releasePin(M,id,iso);M.pin={};save();render();toast('固定を全部外しました');break;
-    case 'sendTest':sendTest();break;
+    case 'sendMonthSheet':sendMonthSheet();break;
     case 'copy':copyText(tsv(),'コピーしました。Excelやスプレッドシートに貼り付けできます');break;
     case 'clearSample':if(!S.sample||!confirm('サンプルのメンバーと全月の表・希望を削除しますか？自動作成分だけを消す場合はキャンセルしてください。'))break;
       S={v:1,members:[],settings:S.settings,months:{},lastTarget:M.target,lastYm:ym};mon(ym).offTotal=M.offTotal;save();tab='mem';render();toast('サンプルを消しました。メンバーを追加してください');break;

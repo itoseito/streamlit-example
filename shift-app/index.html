@@ -886,7 +886,7 @@ function viewHelp(){
     <li><p><kbd>希望・有給</kbd> タブで、みんなの休み希望・早番/遅番希望・有給を入れる</p></li>
     <li><p>上のピンクの <kbd>自動作成</kbd> を押す</p></li>
     <li><p><kbd>シフト表</kbd> で確認して、気になるマスを押して直す。できたら <kbd>表をコピー</kbd> でLINEなどに貼る</p></li></ol>
-    <div class="tip"><b>スプレッドシートに送る時</b>は保存完了後に <kbd>実行（月別シートに反映）</kbd> を押します。表示中の月と名前を確認し、実行すると「2027年2月」のように月ごとのタブができます。同じ月の再実行では選んだ人の勤務を更新し、実働の計算式やメモは残します。シフト表の「元に戻す」はスプレッドシートには適用されません。</div>
+    <div class="tip"><b>スプレッドシートに送る時</b>は保存完了後に <kbd>実行（月別シートに反映）</kbd> を押します。表示中の月と名前を確認し、実行すると「2027年2月」のように月ごとのタブができます。その月のシフト表のメンバーだけを反映します。再実行すると名簿・勤務・目標実働・公休数がアプリの内容に置き換わります。右端のメモは残ります。シフト表の「元に戻す」はスプレッドシートには適用されません。</div>
     <div class="tip"><b>作り直す時</b>は、シフト表で <kbd>自動分をリセット</kbd>。表示中の月の自動作成分だけを消し、希望休・有給・研修・固定した勤務や休み・ヘルプは残します。マスや日付を押して勤務を固定し、<kbd>自動作成</kbd> で残りを埋めます。<br><kbd>元に戻す</kbd> で、直前のリセット・自動作成・時間調整の前の表に1回だけ戻せます。</div>`)}
   ${sec('mem',3,'メンバーを登録する',`<ul>
     <li><kbd>メンバー</kbd> タブの <kbd>＋ メンバー追加</kbd> で人を増やし、名前を入れる</li>
@@ -1114,12 +1114,9 @@ function testEntry(M,m,d){
 function testRoster(){
   const D=days(ym),M=mon(ym);
   if(!M.sched||S.sample)throw Error('実際のメンバーで自動作成した表を開いてください。');
-  return memberInfo(ym,D).map(({m})=>({name:m.name,rows:D.map(d=>testEntry(M,m,d))}));
-}
-function testMatch(name,names){
-  const key=x=>String(x).normalize('NFKC').replace(/\([^()]*\)\s*$/,'').replace(/\s/g,'');
-  const matches=names.map((n,i)=>n&&key(n)===key(name)?i:-1).filter(i=>i>=0);
-  return matches.length===1?matches[0]:-1;
+  const people=memberInfo(ym,D);
+  if(!people.length||people.length>7)throw Error('月別シートに反映できるのは1〜7人です。');
+  return people.map(({m})=>({id:m.id,name:m.name,rows:D.map(d=>testEntry(M,m,d))}));
 }
 async function sendMonthSheet(){
   if($('testDialog'))return;
@@ -1140,7 +1137,7 @@ async function sendMonthSheet(){
   const request=async data=>{
     if(STORE!==session||month!==ym||rev!==REV||dirty||pushing||JSON.stringify(testRoster())!==JSON.stringify(roster))
       throw Error('表が変わりました。いったん閉じて、もう一度実行してください。');
-    const result=await gs('writeMonthShift',session.id,session.pass,rev,month,data).catch(()=>null);
+    const result=await gs('syncMonthRoster',session.id,session.pass,rev,month,{ids:roster.map(p=>p.id),data}).catch(()=>null);
     if(!result)throw Error('通信結果を確認できません。スプレッドシートを確認してからやり直してください。');
     if(!result.ok)throw Error(result.message||'反映できませんでした。店舗と対象月を確認してください。');
     return result;
@@ -1151,36 +1148,28 @@ async function sendMonthSheet(){
     if(!el.isConnected)return;
     if(preview.title!==title||typeof preview.creating!=='boolean'||!preview.stamp)
       throw Error('反映先を確認できません。画面を更新してください。');
-    const names=preview.names,action=preview.creating?'新規作成':'更新';
-    const pairs=roster.map(p=>{
-      const n=testMatch(p.name,names);
-      return '<label>'+esc(p.name)+'<select><option value="-1">転記先を選択</option>'+
-        names.map((s,i)=>s?'<option value="'+i+'" '+(n===i?'selected':'')+'>'+esc(s)+'</option>':'').join('')+
-        '<option value="-2">この人は反映しない</option></select></label>';
-    }).join('');
+    if(JSON.stringify(preview.names)!==JSON.stringify(roster.map(p=>p.name)))
+      throw Error('保存中の名簿と一致しません。店舗を開き直してください。');
+    const action=preview.creating?'新規作成':'更新';
     const received=days(ym).filter(d=>helpOf(mon(ym),d.iso)).length;
-    show(title+'を'+action,'<p><b>'+esc(preview.store)+' ／ '+days(month).length+'日間</b><br>'+
-      (preview.creating?'確定すると新しいタブを作ります。':'選んだ人の勤務を同じタブに反映します。')+'名前の対応を確認してください。</p>'+pairs+
-      '<p class="note">在籍外と選ばなかった人は変更しません。研修・他店ヘルプは店舗欄に記入します。休日出勤もシートの実働に含まれます。'+
-      (received?'応援に来る人の専用欄がないため、ヘルプ列の'+received+'日分は対象外です。':'')+'</p>'+
+    const entries=roster.map((p,slot)=>({slot,rows:p.rows}));
+    const count=entries.reduce((n,p)=>n+p.rows.filter(Boolean).length,0);
+    const removed=preview.removed||[];
+    const note=removed.length?'対象外になる欄（氏名と勤務を消去） '+removed.join('、'):'';
+    show(title+'を'+action,'<p><b>'+esc(preview.store)+' ／ '+days(month).length+'日間</b><br>目標実働 '+esc(mon(month).target)+'時間 ／ 公休 '+esc(mon(month).offTotal)+'日</p>'+
+      '<p><b>反映するメンバー（'+roster.length+'人）</b><br>'+roster.map(p=>esc(p.name)).join('、')+'</p>'+
+      (note?'<p role="alert">'+esc(note)+'</p>':'')+
+      '<p id="testCount" role="status">延べ'+count+'日分。'+(preview.creating?'新しいタブを作成します。':'この月の名簿と勤務をすべて上書きします。右端のメモは残ります。')+'</p>'+
+      '<p class="note">在籍期間外は空欄です。研修・他店ヘルプは店舗欄に記入します。休日出勤も実働に含まれます。'+
+      (received?'応援に来る人のヘルプ列（'+received+'日分）は対象外です。':'')+'</p>'+
       '<p class="note">リンクを知っている人が閲覧できる場合があります。共有範囲を確認してください。</p>'+
-      '<p id="testCount" role="status"></p><button class="go" id="testSubmit">'+esc(title)+(preview.creating?'を作成して反映':'を更新')+'</button>');
-    const selects=Array.from(el.querySelectorAll('select')),btn=$('testSubmit');
-    let entries=[];
-    function update(){
-      const ids=selects.map(s=>Number(s.value)),used=ids.filter(i=>i>=0);
-      let error=ids.includes(-1)?'転記先が未選択です。':new Set(used).size!==used.length?'同じ人を2回選んでいます。':!used.length?'1人以上選んでください。':'';
-      entries=roster.flatMap((p,i)=>ids[i]<0?[]:[{slot:ids[i],rows:p.rows}]);
-      let count=0,existing=0;
-      for(const p of entries)p.rows.forEach((row,i)=>{if(row){count++;if(preview.occupied[p.slot][i])existing++;}});
-      btn.disabled=!!error||!count;
-      $('testCount').textContent=error||used.length+'人・延べ'+count+'日分。'+(existing?'入力済みの'+existing+'日分も上書きします。':'入力済みの勤務はありません。');
-    }
-    selects.forEach(s=>s.onchange=update);update();
+      '<button class="go" id="testSubmit">'+esc(title)+(preview.creating?'を作成して反映':'を更新')+'</button>');
+    const btn=$('testSubmit');
+    btn.disabled=!count;
     btn.onclick=async()=>{
       if(el.dataset.busy||btn.disabled)return;
-      if(!confirm('「'+title+'」を'+action+'しますか？\n'+$('testCount').textContent+'\n他のタブは変更しません。'))return;
-      el.dataset.busy='1';btn.disabled=true;$('testCancel').disabled=true;selects.forEach(s=>s.disabled=true);btn.textContent='書き込みと確認中…';
+      if(!confirm('「'+title+'」を'+action+'しますか？\n'+$('testCount').textContent+(note?'\n'+note:'')+'\n他のタブは変更しません。'))return;
+      el.dataset.busy='1';btn.disabled=true;$('testCancel').disabled=true;btn.textContent='書き込みと確認中…';
       try{
         const r=await request({stamp:preview.stamp,entries});
         show(title+'を'+action+'しました','<p>'+entries.length+'人・延べ'+Number(r.count)+'日分を確認しました。</p>'+

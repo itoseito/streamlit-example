@@ -769,6 +769,7 @@ function viewSched(){
       if(d.kind==='we'&&ss.filter(x=>cellCode(M,x.m,d)==='LB').length+(helpOf(M,d.iso)==='LB'?1:0)>1)warn.unshift(`${d.d}日(${WD[d.wd]}) 遅番が2人とも${lateH('we','LB')}時です（1人は${lateH('we','L')}時にしてください）`);
       const own={E:0,M:0,L:0};ss.forEach(x=>{const c=CAT(cellCode(M,x.m,d));if(c)own[c]++;});const hcat=CAT(helpOf(M,d.iso));const ng=['E','M','L'].filter(c=>own[c]<1&&hcat!==c).map(c=>NAME[c]);if(ng.length)warn.unshift(`${d.d}日(${WD[d.wd]}) 自分の店の${ng.join('・')}がいません（最低1人ずつ必要）`);
       const lack=['E','M','L'].filter(c=>cnt[c]<r[c]).map(c=>`${NAME[c]}${r[c]-cnt[c]}人`);if(lack.length)warn.unshift(`${d.d}日(${WD[d.wd]}) ヘルプが必要：${lack.join('・')}（ヘルプ列で入れるか、3人回しにしてください）`);['E','M'].forEach(c=>{if(cnt[c]>r[c])warn.push(`${d.d}日(${WD[d.wd]}) ${NAME[c]}が${cnt[c]}人います（${r[c]}人だけにしてください）`);});});
+    if(ss.some(x=>Math.abs(x.total-x.tgtAll)>=0.05))warn.push('目標時間とずれる人がいます。平日の遅番は13時〜15時出勤の範囲でしか動かさない（12時・16時出勤は作らない）ため、この月の公休の日数か目標時間を見直すと合います');
     ss.forEach(x=>{const dv=x.total-x.tgtAll;if(Math.abs(dv)>=0.05)warn.push(`${esc(x.m.name)}さん 目標との差 ${dv>0?'+':''}${fmtH(dv)}h`);
       let run=0;D.forEach(d=>{const c=cellCode(M,x.m,d);if(CAT(c)){run++;if(run===st.maxStreak+1)warn.push(`${esc(x.m.name)}さん ${d.d}日で${run}連勤`);}else run=0;});
       Object.entries(M.wishes[x.m.id]||{}).forEach(([iso,w])=>{const d=D.find(z=>z.iso===iso);if(!d||!inWork(x.m,iso)||d.kind==='closed')return;const c=cellCode(M,x.m,d);
